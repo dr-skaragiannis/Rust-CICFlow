@@ -1,6 +1,9 @@
 /target
-Cargo.lock
 output/
+# Server-campaign outputs are data, not code: the campaign archives them as
+# tar.gz for Zenodo, and the script's dirty-tree check must not trip over its
+# own (untracked) output directory or the previous run's tarball.
+experiments/*_server_*
 sample_output/
 *.csv
 *.json

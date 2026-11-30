@@ -109,11 +109,22 @@ done
 # The CIC-IDS2017 captures must match the hashes pinned by the download script.
 "$PYTHON" - "$OUT/inputs/sha256.txt" "$ROOT/scripts/download_cicids2017.py" <<'PY' | tee "$OUT/inputs/pinned_check.txt"
 import re, sys, pathlib
+try:
+    pinned_src = open(sys.argv[2], encoding="utf-8", errors="replace").read()
+except OSError as e:
+    # Fail closed: an unreadable pin file must not look like a passed check.
+    print("cannot read pinned hashes from", sys.argv[2], "->", e)
+    sys.exit(1)
 got = {pathlib.Path(p.strip()).name: h for h, p in (l.split(None, 1) for l in open(sys.argv[1]) if l.strip())}
-pinned = dict(re.findall(r'"name":\s*"([^"]+)".*?"sha256":\s*"([0-9a-f]{64})"', open(sys.argv[2]).read(), re.S))
+pinned = dict(re.findall(r'"name":\s*"([^"]+)".*?"sha256":\s*"([0-9a-f]{64})"', pinned_src, re.S))
 missing = [n for n in pinned if n not in got]
 bad = [n for n, h in pinned.items() if n in got and got[n] != h]
 print("pinned captures checked:", sorted(n for n in pinned if n in got))
+if not pinned:
+    # The historical bug printed "pinned captures checked: []" and passed;
+    # zero parsed pins means the check verified nothing.
+    print("no pinned SHA-256 entries parsed from", sys.argv[2])
+    sys.exit(1)
 if missing or bad:
     print("MISSING:", *missing, "| MISMATCH:", *bad)
     sys.exit(1)
