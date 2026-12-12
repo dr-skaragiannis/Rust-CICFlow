@@ -1,9 +1,14 @@
 #[cfg(feature = "live-capture")]
 use cicflowmeter::flow::basic_flow::BasicFlow;
+#[cfg(feature = "live-capture")]
 use cicflowmeter::flow::generator::FlowGenerator;
+#[cfg(feature = "live-capture")]
 use cicflowmeter::reader::LiveCapture;
+#[cfg(feature = "live-capture")]
 use std::env;
+#[cfg(feature = "live-capture")]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(feature = "live-capture")]
 use std::sync::Arc;
 
 fn main() -> anyhow::Result<()> {

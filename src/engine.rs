@@ -1,5 +1,7 @@
 use crate::error::{CicError, Result};
 use crate::flow::generator::FlowGenerator;
+use crate::flow::hashtable::HashBackend;
+use crate::flow::latency::{LatencyHistogram, LatencySummary};
 use crate::reader::PcapReader;
 use crate::writer::{CsvFlowWriter, JsonFlowWriter};
 #[cfg(feature = "live-capture")]
@@ -49,6 +51,12 @@ pub struct EngineConfig {
     pub format: OutputFormat,
     pub threads: usize,
     pub show_progress: bool,
+    /// Active-flow-table hash backend (AHash / SipHash / FxHash).
+    pub hash_backend: HashBackend,
+    /// When true, record per-packet ingestion latency into an HDR-style histogram.
+    pub latency_profile: bool,
+    /// Upper bound on active flows per flow table (0 = unbounded).
+    pub max_flows: usize,
 }
 
 impl Default for EngineConfig {
@@ -65,6 +73,9 @@ impl Default for EngineConfig {
             format: OutputFormat::Csv,
             threads: rayon::current_num_threads(),
             show_progress: true,
+            hash_backend: HashBackend::default(),
+            latency_profile: false,
+            max_flows: 0,
         }
     }
 }
@@ -76,6 +87,9 @@ pub struct ProcessingStats {
     pub discarded_packets: u64,
     pub total_flows: u64,
     pub elapsed_ms: u128,
+    /// Per-packet ingestion latency percentiles; present only when
+    /// `EngineConfig::latency_profile` is enabled.
+    pub latency: Option<LatencySummary>,
 }
 
 pub struct FlowEngine {
@@ -96,14 +110,16 @@ impl FlowEngine {
         let start_time = Instant::now();
         let mut reader = PcapReader::open(input_pcap.as_ref(), self.config.read_ipv4, self.config.read_ipv6)?;
 
-        let mut generator = FlowGenerator::new(
+        let mut generator = FlowGenerator::with_backend(
             self.config.bidirectional,
             self.config.flow_timeout_us,
             self.config.activity_timeout_us,
             self.config.label.clone(),
             self.config.compat_mode,
+            self.config.hash_backend,
         );
         generator.set_min_packets_per_flow(self.config.min_packets_per_flow);
+        generator.set_max_flows(self.config.max_flows);
 
         let mut total_packets = 0u64;
         let mut valid_packets = 0u64;
@@ -123,7 +139,30 @@ impl FlowEngine {
             _ => None,
         };
 
-        while let Some(packet_info) = reader.next_packet()? {
+        let mut latency = if self.config.latency_profile {
+            Some(LatencyHistogram::new())
+        } else {
+            None
+        };
+
+        // A malformed record in the middle of a capture ends the input there, but the
+        // flows already open are still exported below instead of being discarded.
+        let mut input_error: Option<String> = None;
+        loop {
+            let packet_info = match reader.next_packet() {
+                Ok(Some(p)) => p,
+                Ok(None) => break,
+                Err(e) => {
+                    input_error = Some(e.to_string());
+                    break;
+                }
+            };
+            let packet_start = if latency.is_some() {
+                Some(Instant::now())
+            } else {
+                None
+            };
+
             total_packets += 1;
             valid_packets += 1;
             generator.add_packet(packet_info);
@@ -136,6 +175,10 @@ impl FlowEngine {
                 } else if let Some(ref mut w) = json_writer {
                     w.write_flow(flow)?;
                 }
+            }
+
+            if let (Some(hist), Some(t0)) = (latency.as_mut(), packet_start) {
+                hist.record(t0.elapsed().as_nanos() as u64);
             }
         }
 
@@ -155,6 +198,15 @@ impl FlowEngine {
         if let Some(ref mut w) = json_writer {
             w.close()?;
         }
+        if let Some(msg) = &input_error {
+            eprintln!(
+                "Warning: {}: input ends at a malformed record after {} packets ({}); \
+                 flows up to that point were exported",
+                input_pcap.as_ref().display(),
+                total_packets,
+                msg
+            );
+        }
 
         let elapsed = start_time.elapsed().as_millis();
         let total_flows = generator.total_finished_flows();
@@ -165,6 +217,7 @@ impl FlowEngine {
             discarded_packets,
             total_flows,
             elapsed_ms: elapsed,
+            latency: latency.map(|h| h.summary()),
         })
     }
 
@@ -242,7 +295,17 @@ impl FlowEngine {
                         let out_file_name = format!("{}{}", file_stem, ext);
                         let out_file = out_dir.join(out_file_name);
 
-                        let stats = self.process_file(pcap_file, &out_file).unwrap_or_default();
+                        let stats = match self.process_file(pcap_file, &out_file) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                log::error!(
+                                    "Failed to process {}: {}",
+                                    pcap_file.display(),
+                                    e
+                                );
+                                ProcessingStats::default()
+                            }
+                        };
                         if let Some(ref p) = pb {
                             p.inc(1);
                         }
@@ -309,6 +372,7 @@ impl FlowEngine {
             self.config.compat_mode,
         );
         generator.set_min_packets_per_flow(self.config.min_packets_per_flow);
+        generator.set_max_flows(self.config.max_flows);
 
         let out_path = output_file.as_ref();
         let mut csv_writer = if self.config.format == OutputFormat::Csv {
@@ -372,6 +436,7 @@ impl FlowEngine {
             discarded_packets: 0,
             total_flows,
             elapsed_ms: elapsed,
+            latency: None,
         })
     }
 }

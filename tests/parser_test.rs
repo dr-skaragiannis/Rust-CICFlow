@@ -137,3 +137,80 @@ fn test_parse_linux_sll_ipv6_tcp() {
     assert_eq!(pkt.header_bytes, 20);
     assert_eq!(pkt.payload_bytes, 4);
 }
+
+#[test]
+fn test_parse_icmp_synthetic_ports() {
+    let mut parser = PacketParser::new(LINKTYPE_ETHERNET, true, true);
+
+    let mut raw = Vec::new();
+    // Ethernet
+    raw.extend_from_slice(&[0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+    raw.extend_from_slice(&[0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb]);
+    raw.extend_from_slice(&[0x08, 0x00]); // IPv4
+
+    // IPv4: IHL 5, Total Length = 20 (IP) + 8 (ICMP) = 28, Proto ICMP (1)
+    let ip_header = [
+        0x45, 0x00, 0x00, 0x1c,
+        0x00, 0x01, 0x00, 0x00,
+        0x40, 0x01, 0x00, 0x00, // Proto = ICMP (1)
+        10, 0, 0, 1,
+        10, 0, 0, 2,
+    ];
+    raw.extend_from_slice(&ip_header);
+
+    // ICMP Echo Request: Type 8, Code 0, Checksum, Identifier 0x1234, Seq 0x0001
+    let icmp = [0x08, 0x00, 0x00, 0x00, 0x12, 0x34, 0x00, 0x01];
+    raw.extend_from_slice(&icmp);
+
+    let pkt = parser.parse_packet(&raw, 4000000).unwrap().expect("Failed to parse ICMP packet");
+
+    assert_eq!(pkt.protocol, 1);
+    // Synthetic pseudo-ports: Type -> src_port, Code -> dst_port.
+    assert_eq!(pkt.src_port, 8, "ICMP Type should map to src_port");
+    assert_eq!(pkt.dst_port, 0, "ICMP Code should map to dst_port");
+    assert_eq!(pkt.header_bytes, 8);
+    assert_eq!(pkt.payload_bytes, 0);
+
+    // A different Type/Code pair must be distinguishable at the flow level.
+    let mut raw2 = Vec::new();
+    raw2.extend_from_slice(&[0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+    raw2.extend_from_slice(&[0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb]);
+    raw2.extend_from_slice(&[0x08, 0x00]);
+    raw2.extend_from_slice(&ip_header);
+    // ICMP Destination Unreachable: Type 3, Code 1
+    raw2.extend_from_slice(&[0x03, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    let pkt2 = parser.parse_packet(&raw2, 4000001).unwrap().expect("Failed to parse ICMP unreachable");
+    assert_eq!(pkt2.src_port, 3);
+    assert_eq!(pkt2.dst_port, 1);
+    assert_ne!((pkt.src_port, pkt.dst_port), (pkt2.src_port, pkt2.dst_port));
+}
+
+#[test]
+fn test_parse_icmpv6_synthetic_ports() {
+    let mut parser = PacketParser::new(LINKTYPE_ETHERNET, true, true);
+
+    let mut raw = Vec::new();
+    raw.extend_from_slice(&[0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+    raw.extend_from_slice(&[0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb]);
+    raw.extend_from_slice(&[0x86, 0xdd]); // IPv6
+
+    let mut ipv6_header = [0u8; 40];
+    ipv6_header[0] = 0x60;
+    ipv6_header[4] = 0x00;
+    ipv6_header[5] = 0x08; // 8 bytes payload
+    ipv6_header[6] = 0x3a; // Next Header = ICMPv6 (58)
+    ipv6_header[7] = 0x40;
+    ipv6_header[8] = 0x20; ipv6_header[9] = 0x01; ipv6_header[10] = 0x0d; ipv6_header[11] = 0xb8;
+    ipv6_header[23] = 0x01;
+    ipv6_header[24] = 0x20; ipv6_header[25] = 0x01; ipv6_header[26] = 0x0d; ipv6_header[27] = 0xb8;
+    ipv6_header[39] = 0x02;
+    raw.extend_from_slice(&ipv6_header);
+
+    // ICMPv6 Echo Request: Type 128, Code 0
+    raw.extend_from_slice(&[0x80, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01]);
+
+    let pkt = parser.parse_packet(&raw, 5000000).unwrap().expect("Failed to parse ICMPv6 packet");
+    assert_eq!(pkt.protocol, 58);
+    assert_eq!(pkt.src_port, 128);
+    assert_eq!(pkt.dst_port, 0);
+}

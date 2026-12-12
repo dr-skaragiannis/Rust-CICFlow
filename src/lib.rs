@@ -15,6 +15,7 @@
 //! - **Multi-Core Parallelism**: Rayon-powered parallel processing for batch PCAP directory conversions.
 //! - **Live and Offline**: Full support for both live interface listening and offline capture files (PCAP and PCAPNG).
 //! - **Flexible Outputs**: Standard CSV, JSON, and JSONL format support.
+#![forbid(unsafe_code)]
 
 pub mod error;
 pub mod packet;
@@ -26,7 +27,8 @@ pub mod engine;
 pub use error::{CicError, Result};
 pub use packet::{BasicPacketInfo, PacketParser};
 pub use flow::{
-    BasicFlow, BulkTracker, FlowFeatureType, FlowFeatures, FlowGenerator, FlowKey,
+    BasicFlow, BulkTracker, FlowFeatureType, FlowFeatures, FlowGenerator, FlowKey, FlowTable,
+    HashBackend, LatencyHistogram, LatencySummary,
     SummaryStats, SubflowTracker, get_csv_header, CIC_FEATURE_NAMES,
 };
 pub use reader::PcapReader;

@@ -1,0 +1,235 @@
+{
+  "config": {
+    "packets": 2000000,
+    "flows": 40000,
+    "max_workers": 16,
+    "reps": 5
+  },
+  "rows": [
+    {
+      "workers": "1",
+      "rep": "1",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "3.874398",
+      "throughput_pps": "516209.3",
+      "parallel_efficiency": "1.0000"
+    },
+    {
+      "workers": "1",
+      "rep": "2",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "5.606884",
+      "throughput_pps": "356704.3",
+      "parallel_efficiency": "1.0000"
+    },
+    {
+      "workers": "1",
+      "rep": "3",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "5.696613",
+      "throughput_pps": "351085.8",
+      "parallel_efficiency": "1.0000"
+    },
+    {
+      "workers": "1",
+      "rep": "4",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "5.802167",
+      "throughput_pps": "344698.8",
+      "parallel_efficiency": "1.0000"
+    },
+    {
+      "workers": "1",
+      "rep": "5",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "5.566398",
+      "throughput_pps": "359298.8",
+      "parallel_efficiency": "1.0000"
+    },
+    {
+      "workers": "2",
+      "rep": "1",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "2.907713",
+      "throughput_pps": "687825.8",
+      "parallel_efficiency": "0.9572"
+    },
+    {
+      "workers": "2",
+      "rep": "2",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "2.831199",
+      "throughput_pps": "706414.6",
+      "parallel_efficiency": "0.9830"
+    },
+    {
+      "workers": "2",
+      "rep": "3",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "2.787025",
+      "throughput_pps": "717611.0",
+      "parallel_efficiency": "0.9986"
+    },
+    {
+      "workers": "2",
+      "rep": "4",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "2.998763",
+      "throughput_pps": "666941.6",
+      "parallel_efficiency": "0.9281"
+    },
+    {
+      "workers": "2",
+      "rep": "5",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "2.721130",
+      "throughput_pps": "734988.8",
+      "parallel_efficiency": "1.0228"
+    },
+    {
+      "workers": "4",
+      "rep": "1",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "1.626046",
+      "throughput_pps": "1229977.2",
+      "parallel_efficiency": "0.8558"
+    },
+    {
+      "workers": "4",
+      "rep": "2",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "1.570689",
+      "throughput_pps": "1273326.8",
+      "parallel_efficiency": "0.8860"
+    },
+    {
+      "workers": "4",
+      "rep": "3",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "1.625698",
+      "throughput_pps": "1230240.9",
+      "parallel_efficiency": "0.8560"
+    },
+    {
+      "workers": "4",
+      "rep": "4",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "1.852376",
+      "throughput_pps": "1079694.5",
+      "parallel_efficiency": "0.7513"
+    },
+    {
+      "workers": "4",
+      "rep": "5",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "1.600208",
+      "throughput_pps": "1249837.4",
+      "parallel_efficiency": "0.8696"
+    },
+    {
+      "workers": "8",
+      "rep": "1",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.963776",
+      "throughput_pps": "2075171.9",
+      "parallel_efficiency": "0.7220"
+    },
+    {
+      "workers": "8",
+      "rep": "2",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.937971",
+      "throughput_pps": "2132261.4",
+      "parallel_efficiency": "0.7418"
+    },
+    {
+      "workers": "8",
+      "rep": "3",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "1.033057",
+      "throughput_pps": "1936002.0",
+      "parallel_efficiency": "0.6735"
+    },
+    {
+      "workers": "8",
+      "rep": "4",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.996442",
+      "throughput_pps": "2007142.2",
+      "parallel_efficiency": "0.6983"
+    },
+    {
+      "workers": "8",
+      "rep": "5",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.892503",
+      "throughput_pps": "2240887.8",
+      "parallel_efficiency": "0.7796"
+    },
+    {
+      "workers": "16",
+      "rep": "1",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.701451",
+      "throughput_pps": "2851234.3",
+      "parallel_efficiency": "0.4960"
+    },
+    {
+      "workers": "16",
+      "rep": "2",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.732061",
+      "throughput_pps": "2732012.4",
+      "parallel_efficiency": "0.4752"
+    },
+    {
+      "workers": "16",
+      "rep": "3",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.643340",
+      "throughput_pps": "3108774.6",
+      "parallel_efficiency": "0.5408"
+    },
+    {
+      "workers": "16",
+      "rep": "4",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.641394",
+      "throughput_pps": "3118208.2",
+      "parallel_efficiency": "0.5424"
+    },
+    {
+      "workers": "16",
+      "rep": "5",
+      "packets": "2000000",
+      "flows": "80000",
+      "total_seconds": "0.658244",
+      "throughput_pps": "3038388.8",
+      "parallel_efficiency": "0.5285"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# Evaluation harness (Python 3.11). The engines under test are pinned to the measured versions.
+numpy
+pandas
+psutil
+matplotlib
+requests          # CIC-IDS2017 download
+dpkt              # packet counts of PCAPNG files, prefix fallback without editcap
+scapy             # RQ1-RQ2 used 2.5.0 for the Python engine; RQ5-RQ6 and the seeds used 2.6.1
+cicflowmeter==0.2.0
+nfstream==6.6.0

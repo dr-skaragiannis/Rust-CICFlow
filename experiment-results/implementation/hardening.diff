@@ -1,0 +1,370 @@
+diff --git a/src/bin/main.rs b/src/bin/main.rs
+index 511283d..6f8385e 100644
+--- a/src/bin/main.rs
++++ b/src/bin/main.rs
+@@ -69,6 +69,11 @@ struct Args {
+     #[arg(long = "latency-profile")]
+     latency_profile: bool,
+ 
++    /// Upper bound on active flows (0 = unbounded). When reached, the oldest
++    /// flow is exported early, so memory stays bounded under floods and scans.
++    #[arg(long = "max-flows", default_value_t = 0)]
++    max_flows: usize,
++
+     /// Disable IPv4 packet parsing
+     #[arg(long = "no-ipv4")]
+     no_ipv4: bool,
+@@ -154,6 +159,7 @@ fn main() -> anyhow::Result<()> {
+         show_progress: !args.quiet,
+         hash_backend,
+         latency_profile: args.latency_profile,
++        max_flows: args.max_flows,
+     };
+ 
+     let engine = FlowEngine::new(config);
+diff --git a/src/engine.rs b/src/engine.rs
+index ac38c73..6969ca3 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -55,6 +55,8 @@ pub struct EngineConfig {
+     pub hash_backend: HashBackend,
+     /// When true, record per-packet ingestion latency into an HDR-style histogram.
+     pub latency_profile: bool,
++    /// Upper bound on active flows per flow table (0 = unbounded).
++    pub max_flows: usize,
+ }
+ 
+ impl Default for EngineConfig {
+@@ -73,6 +75,7 @@ impl Default for EngineConfig {
+             show_progress: true,
+             hash_backend: HashBackend::default(),
+             latency_profile: false,
++            max_flows: 0,
+         }
+     }
+ }
+@@ -116,6 +119,7 @@ impl FlowEngine {
+             self.config.hash_backend,
+         );
+         generator.set_min_packets_per_flow(self.config.min_packets_per_flow);
++        generator.set_max_flows(self.config.max_flows);
+ 
+         let mut total_packets = 0u64;
+         let mut valid_packets = 0u64;
+@@ -141,7 +145,18 @@ impl FlowEngine {
+             None
+         };
+ 
+-        while let Some(packet_info) = reader.next_packet()? {
++        // A malformed record in the middle of a capture ends the input there, but the
++        // flows already open are still exported below instead of being discarded.
++        let mut input_error: Option<String> = None;
++        loop {
++            let packet_info = match reader.next_packet() {
++                Ok(Some(p)) => p,
++                Ok(None) => break,
++                Err(e) => {
++                    input_error = Some(e.to_string());
++                    break;
++                }
++            };
+             let packet_start = if latency.is_some() {
+                 Some(Instant::now())
+             } else {
+@@ -183,6 +198,15 @@ impl FlowEngine {
+         if let Some(ref mut w) = json_writer {
+             w.close()?;
+         }
++        if let Some(msg) = &input_error {
++            eprintln!(
++                "Warning: {}: input ends at a malformed record after {} packets ({}); \
++                 flows up to that point were exported",
++                input_pcap.as_ref().display(),
++                total_packets,
++                msg
++            );
++        }
+ 
+         let elapsed = start_time.elapsed().as_millis();
+         let total_flows = generator.total_finished_flows();
+@@ -348,6 +372,7 @@ impl FlowEngine {
+             self.config.compat_mode,
+         );
+         generator.set_min_packets_per_flow(self.config.min_packets_per_flow);
++        generator.set_max_flows(self.config.max_flows);
+ 
+         let out_path = output_file.as_ref();
+         let mut csv_writer = if self.config.format == OutputFormat::Csv {
+diff --git a/src/flow/basic_flow.rs b/src/flow/basic_flow.rs
+index cafb0da..672050b 100644
+--- a/src/flow/basic_flow.rs
++++ b/src/flow/basic_flow.rs
+@@ -175,7 +175,30 @@ impl BasicFlow {
+         }
+     }
+ 
++    /// Timestamp used for the statistics of this record. Captures can contain
++    /// packets stamped earlier than the previous packet of the flow (for example
++    /// when the two directions are captured on different queues), which would
++    /// make durations and inter-arrival times negative. The default mode treats
++    /// such a packet as arriving at the flow's last timestamp; --compat keeps the
++    /// raw stamp, as Java v4.0 does.
++    #[inline]
++    pub fn effective_ts(&self, timestamp: i64) -> i64 {
++        if self.compat_mode {
++            timestamp
++        } else {
++            timestamp.max(self.flow_last_seen)
++        }
++    }
++
+     pub fn add_packet(&mut self, packet: &BasicPacketInfo) {
++        let ts = self.effective_ts(packet.timestamp);
++        let clamped;
++        let packet = if ts != packet.timestamp {
++            clamped = BasicPacketInfo { timestamp: ts, ..packet.clone() };
++            &clamped
++        } else {
++            packet
++        };
+         self.update_bulk(packet);
+         self.subflow.update_subflow(packet.timestamp);
+         self.check_flags(packet);
+diff --git a/src/flow/generator.rs b/src/flow/generator.rs
+index 0e38220..4b1970f 100644
+--- a/src/flow/generator.rs
++++ b/src/flow/generator.rs
+@@ -24,6 +24,10 @@ pub struct FlowGenerator {
+     expiry_queue: VecDeque<(i64, String)>,
+     // Capture clock: the largest packet timestamp seen so far.
+     clock: i64,
++    // Upper bound on active flows (0 = unbounded). When the table is full the
++    // oldest flow (front of the expiry queue) is exported early to make room.
++    max_flows: usize,
++    evicted_flows: u64,
+ }
+ 
+ impl FlowGenerator {
+@@ -69,6 +73,38 @@ impl FlowGenerator {
+             min_packets_per_flow: 2, // CICFlowMeter standard ignores 1-packet flows
+             expiry_queue: VecDeque::new(),
+             clock: i64::MIN,
++            max_flows: 0,
++            evicted_flows: 0,
++        }
++    }
++
++    /// Bound the active-flow table to `max_flows` entries (0 = unbounded).
++    pub fn set_max_flows(&mut self, max_flows: usize) {
++        self.max_flows = max_flows;
++    }
++
++    /// Flows exported early because the table reached `max_flows`.
++    pub fn evicted_flows(&self) -> u64 {
++        self.evicted_flows
++    }
++
++    /// Export the oldest live flow. Queue entries of flows that already ended
++    /// are discarded on the way, so the cost is amortised O(1).
++    fn evict_oldest(&mut self) {
++        while let Some((start, key)) = self.expiry_queue.pop_front() {
++            let live = self
++                .current_flows
++                .get(&key)
++                .map(|f| f.flow_start_time == start)
++                .unwrap_or(false);
++            if live {
++                let flow = self.current_flows.remove(&key).unwrap();
++                self.evicted_flows += 1;
++                if flow.packet_count() >= self.min_packets_per_flow {
++                    self.emit_flow(flow);
++                }
++                return;
++            }
+         }
+     }
+ 
+@@ -99,8 +135,21 @@ impl FlowGenerator {
+     }
+ 
+     fn insert_new_flow(&mut self, key: String, flow: BasicFlow) {
++        if self.max_flows > 0 && self.current_flows.len() >= self.max_flows {
++            self.evict_oldest();
++        }
+         self.expiry_queue.push_back((flow.flow_start_time, key.clone()));
+         self.current_flows.insert(key, flow);
++        // Flows closed by FIN/RST leave their queue entry behind until it reaches
++        // the front. Under a scan or flood of short flows those entries would
++        // accumulate for a whole flow timeout, so drop them once they outnumber
++        // the live flows; the queue then never exceeds about twice the table.
++        if self.expiry_queue.len() > 2 * self.current_flows.len() + 1024 {
++            let flows = &self.current_flows;
++            self.expiry_queue.retain(|(start, key)| {
++                flows.get(key).map(|f| f.flow_start_time == *start).unwrap_or(false)
++            });
++        }
+     }
+ 
+     pub fn set_min_packets_per_flow(&mut self, min_pkts: u64) {
+@@ -159,7 +208,8 @@ impl FlowGenerator {
+                     } else {
+                         flow.set_bwd_fin();
+                     }
+-                    flow.subflow.update_active_idle_time(current_ts);
++                    let t = flow.effective_ts(current_ts);
++                    flow.subflow.update_active_idle_time(t);
+                     flow.add_packet(&packet);
+                     if flow.packet_count() >= self.min_packets_per_flow {
+                         self.emit_flow(flow);
+@@ -176,7 +226,8 @@ impl FlowGenerator {
+                                 self.emit_flow(flow);
+                             }
+                         } else {
+-                            flow.subflow.update_active_idle_time(current_ts);
++                            let t = flow.effective_ts(current_ts);
++                    flow.subflow.update_active_idle_time(t);
+                             flow.add_packet(&packet);
+                             self.current_flows.insert(key, flow);
+                         }
+@@ -192,7 +243,8 @@ impl FlowGenerator {
+                             self.emit_flow(flow);
+                         }
+                     } else {
+-                        flow.subflow.update_active_idle_time(current_ts);
++                        let t = flow.effective_ts(current_ts);
++                    flow.subflow.update_active_idle_time(t);
+                         flow.add_packet(&packet);
+                         self.current_flows.insert(key, flow);
+                     }
+@@ -209,11 +261,13 @@ impl FlowGenerator {
+             } else {
+                 let is_fwd = packet.is_forward_packet(&flow.src_bytes);
+                 if is_fwd && flow.f_fin_cnt == 0 {
+-                    flow.subflow.update_active_idle_time(current_ts);
++                    let t = flow.effective_ts(current_ts);
++                    flow.subflow.update_active_idle_time(t);
+                     flow.add_packet(&packet);
+                     self.current_flows.insert(key, flow);
+                 } else if !is_fwd && flow.b_fin_cnt == 0 {
+-                    flow.subflow.update_active_idle_time(current_ts);
++                    let t = flow.effective_ts(current_ts);
++                    flow.subflow.update_active_idle_time(t);
+                     flow.add_packet(&packet);
+                     self.current_flows.insert(key, flow);
+                 } else {
+diff --git a/src/flow/hashtable.rs b/src/flow/hashtable.rs
+index a0dc82d..ec8d5ee 100644
+--- a/src/flow/hashtable.rs
++++ b/src/flow/hashtable.rs
+@@ -155,6 +155,15 @@ impl FlowTable {
+         }
+     }
+ 
++    #[inline]
++    pub fn get(&self, key: &str) -> Option<&BasicFlow> {
++        match self {
++            FlowTable::AHash(map) => map.get(key),
++            FlowTable::SipHash(map) => map.get(key),
++            FlowTable::FxHash(map) => map.get(key),
++        }
++    }
++
+     #[inline]
+     pub fn get_mut(&mut self, key: &str) -> Option<&mut BasicFlow> {
+         match self {
+diff --git a/src/reader/pcap.rs b/src/reader/pcap.rs
+index 4e9e2cc..75e2dc7 100644
+--- a/src/reader/pcap.rs
++++ b/src/reader/pcap.rs
+@@ -15,6 +15,16 @@ pub enum Endianness {
+ /// corrupt or non-PCAP input and is rejected instead of being allocated.
+ const MAX_CAPTURED_PACKET_BYTES: usize = 256 * 1024;
+ 
++/// Upper bound on a PCAPNG block. A block holds one packet (at most
++/// MAX_CAPTURED_PACKET_BYTES) plus options, so 16 MiB leaves room for large
++/// name-resolution or comment blocks while refusing absurd lengths.
++const MAX_PCAPNG_BLOCK_BYTES: usize = 16 * 1024 * 1024;
++
++/// Largest accepted packet timestamp (2^53 us, about year 2255). Keeping every
++/// timestamp in [0, MAX_TIMESTAMP_US] means no difference of two timestamps in
++/// the flow code can overflow an i64.
++const MAX_TIMESTAMP_US: i64 = 1 << 53;
++
+ pub struct PcapReader<R: Read> {
+     reader: R,
+     parser: PacketParser,
+@@ -108,6 +118,12 @@ impl<R: Read + Seek> PcapReader<R> {
+         let block_len = LittleEndian::read_u32(&block_hdr[4..8]) as usize;
+ 
+         if block_type == 0x0A0D0D0A {
++            if !(12..=MAX_PCAPNG_BLOCK_BYTES).contains(&block_len) {
++                return Err(CicError::Pcap(format!(
++                    "Invalid PCAPNG section header block length: {}",
++                    block_len
++                )));
++            }
+             let mut body = vec![0u8; block_len - 8];
+             self.reader.read_exact(&mut body)?;
+             if body.len() >= 4 {
+@@ -210,7 +226,7 @@ impl<R: Read + Seek> PcapReader<R> {
+                 ),
+             };
+ 
+-            if block_len < 12 {
++            if !(12..=MAX_PCAPNG_BLOCK_BYTES).contains(&block_len) {
+                 return Err(CicError::Pcap(format!(
+                     "Invalid PCAPNG block length: {}",
+                     block_len
+@@ -218,7 +234,12 @@ impl<R: Read + Seek> PcapReader<R> {
+             }
+ 
+             let mut body = vec![0u8; block_len - 8];
+-            self.reader.read_exact(&mut body)?;
++            match self.reader.read_exact(&mut body) {
++                Ok(_) => {}
++                // Truncated trailing block: stop cleanly, as for classic PCAP.
++                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
++                Err(e) => return Err(CicError::Io(e)),
++            }
+ 
+             match block_type {
+                 0x00000001 => {
+@@ -290,14 +311,23 @@ impl<R: Read + Seek> PcapReader<R> {
+                             (1, 6)
+                         };
+ 
+-                        let timestamp_us = if ts_resol == 9 {
+-                            (raw_ts / 1000) as i64
+-                        } else if ts_resol == 6 {
+-                            raw_ts as i64
++                        // if_tsresol: bit 7 clear = negative power of 10,
++                        // set = negative power of 2. Out-of-range stamps make
++                        // the record malformed; it is skipped.
++                        let ticks_per_second = if ts_resol & 0x80 == 0 {
++                            10f64.powi((ts_resol & 0x7F) as i32)
+                         } else {
+-                            let factor = 10f64.powi(ts_resol as i32);
+-                            ((raw_ts as f64 / factor) * 1_000_000.0) as i64
++                            2f64.powi((ts_resol & 0x7F) as i32)
+                         };
++                        let timestamp_us = match ts_resol {
++                            9 => (raw_ts / 1000) as f64,
++                            6 => raw_ts as f64,
++                            _ => raw_ts as f64 / ticks_per_second * 1_000_000.0,
++                        };
++                        if !(0.0..=MAX_TIMESTAMP_US as f64).contains(&timestamp_us) {
++                            continue;
++                        }
++                        let timestamp_us = timestamp_us as i64;
+ 
+                         if 20 + cap_len <= body.len() {
+                             let pkt_data = &body[20..20 + cap_len];
+@@ -310,7 +340,7 @@ impl<R: Read + Seek> PcapReader<R> {
+                 }
+                 0x00000003 => {
+                     // Simple Packet Block (SPB)
+-                    if body.len() >= 4 {
++                    if body.len() >= 8 {
+                         let cap_len = body.len() - 8; // body length minus orig_len and trailing block len
+                         let pkt_data = &body[4..4 + cap_len];
+                         let link_type = self

@@ -11,6 +11,20 @@ pub enum Endianness {
     Little,
 }
 
+/// Upper bound on a single record's captured length. Anything larger indicates a
+/// corrupt or non-PCAP input and is rejected instead of being allocated.
+const MAX_CAPTURED_PACKET_BYTES: usize = 256 * 1024;
+
+/// Upper bound on a PCAPNG block. A block holds one packet (at most
+/// MAX_CAPTURED_PACKET_BYTES) plus options, so 16 MiB leaves room for large
+/// name-resolution or comment blocks while refusing absurd lengths.
+const MAX_PCAPNG_BLOCK_BYTES: usize = 16 * 1024 * 1024;
+
+/// Largest accepted packet timestamp (2^53 us, about year 2255). Keeping every
+/// timestamp in [0, MAX_TIMESTAMP_US] means no difference of two timestamps in
+/// the flow code can overflow an i64.
+const MAX_TIMESTAMP_US: i64 = 1 << 53;
+
 pub struct PcapReader<R: Read> {
     reader: R,
     parser: PacketParser,
@@ -104,6 +118,12 @@ impl<R: Read + Seek> PcapReader<R> {
         let block_len = LittleEndian::read_u32(&block_hdr[4..8]) as usize;
 
         if block_type == 0x0A0D0D0A {
+            if !(12..=MAX_PCAPNG_BLOCK_BYTES).contains(&block_len) {
+                return Err(CicError::Pcap(format!(
+                    "Invalid PCAPNG section header block length: {}",
+                    block_len
+                )));
+            }
             let mut body = vec![0u8; block_len - 8];
             self.reader.read_exact(&mut body)?;
             if body.len() >= 4 {
@@ -130,38 +150,60 @@ impl<R: Read + Seek> PcapReader<R> {
     }
 
     fn next_classic_pcap_packet(&mut self) -> Result<Option<BasicPacketInfo>> {
-        let mut pkt_hdr = [0u8; 16];
-        match self.reader.read_exact(&mut pkt_hdr) {
-            Ok(_) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
-            Err(e) => return Err(CicError::Io(e)),
+        // Loop so that frames the parser rejects (ARP, non-IP ethertypes, malformed
+        // headers) are skipped instead of being reported as end-of-stream. Returning
+        // `Ok(None)` for an undecodable frame would truncate the capture at the first
+        // such frame, because the caller cannot distinguish it from a clean EOF.
+        loop {
+            let mut pkt_hdr = [0u8; 16];
+            match self.reader.read_exact(&mut pkt_hdr) {
+                Ok(_) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+                Err(e) => return Err(CicError::Io(e)),
+            }
+
+            let (ts_sec, ts_usec, incl_len, _orig_len) = match self.endianness {
+                Endianness::Big => (
+                    BigEndian::read_u32(&pkt_hdr[0..4]),
+                    BigEndian::read_u32(&pkt_hdr[4..8]),
+                    BigEndian::read_u32(&pkt_hdr[8..12]),
+                    BigEndian::read_u32(&pkt_hdr[12..16]),
+                ),
+                Endianness::Little => (
+                    LittleEndian::read_u32(&pkt_hdr[0..4]),
+                    LittleEndian::read_u32(&pkt_hdr[4..8]),
+                    LittleEndian::read_u32(&pkt_hdr[8..12]),
+                    LittleEndian::read_u32(&pkt_hdr[12..16]),
+                ),
+            };
+
+            let timestamp_us = if self.is_nanosecond {
+                (ts_sec as i64) * 1_000_000 + (ts_usec as i64) / 1000
+            } else {
+                (ts_sec as i64) * 1_000_000 + (ts_usec as i64)
+            };
+
+            // Guard against a corrupt incl_len allocating a huge buffer.
+            let incl_len = incl_len as usize;
+            if incl_len > MAX_CAPTURED_PACKET_BYTES {
+                return Err(CicError::Pcap(format!(
+                    "Packet capture length {} exceeds sane limit of {} bytes; file is corrupt or not a PCAP",
+                    incl_len, MAX_CAPTURED_PACKET_BYTES
+                )));
+            }
+
+            let mut pkt_data = vec![0u8; incl_len];
+            match self.reader.read_exact(&mut pkt_data) {
+                Ok(_) => {}
+                // Truncated trailing record: stop cleanly rather than erroring out.
+                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+                Err(e) => return Err(CicError::Io(e)),
+            }
+
+            if let Some(pkt_info) = self.parser.parse_packet(&pkt_data, timestamp_us)? {
+                return Ok(Some(pkt_info));
+            }
         }
-
-        let (ts_sec, ts_usec, incl_len, _orig_len) = match self.endianness {
-            Endianness::Big => (
-                BigEndian::read_u32(&pkt_hdr[0..4]),
-                BigEndian::read_u32(&pkt_hdr[4..8]),
-                BigEndian::read_u32(&pkt_hdr[8..12]),
-                BigEndian::read_u32(&pkt_hdr[12..16]),
-            ),
-            Endianness::Little => (
-                LittleEndian::read_u32(&pkt_hdr[0..4]),
-                LittleEndian::read_u32(&pkt_hdr[4..8]),
-                LittleEndian::read_u32(&pkt_hdr[8..12]),
-                LittleEndian::read_u32(&pkt_hdr[12..16]),
-            ),
-        };
-
-        let timestamp_us = if self.is_nanosecond {
-            (ts_sec as i64) * 1_000_000 + (ts_usec as i64) / 1000
-        } else {
-            (ts_sec as i64) * 1_000_000 + (ts_usec as i64)
-        };
-
-        let mut pkt_data = vec![0u8; incl_len as usize];
-        self.reader.read_exact(&mut pkt_data)?;
-
-        self.parser.parse_packet(&pkt_data, timestamp_us)
     }
 
     fn next_pcapng_packet(&mut self) -> Result<Option<BasicPacketInfo>> {
@@ -184,7 +226,7 @@ impl<R: Read + Seek> PcapReader<R> {
                 ),
             };
 
-            if block_len < 12 {
+            if !(12..=MAX_PCAPNG_BLOCK_BYTES).contains(&block_len) {
                 return Err(CicError::Pcap(format!(
                     "Invalid PCAPNG block length: {}",
                     block_len
@@ -192,7 +234,12 @@ impl<R: Read + Seek> PcapReader<R> {
             }
 
             let mut body = vec![0u8; block_len - 8];
-            self.reader.read_exact(&mut body)?;
+            match self.reader.read_exact(&mut body) {
+                Ok(_) => {}
+                // Truncated trailing block: stop cleanly, as for classic PCAP.
+                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+                Err(e) => return Err(CicError::Io(e)),
+            }
 
             match block_type {
                 0x00000001 => {
@@ -264,14 +311,23 @@ impl<R: Read + Seek> PcapReader<R> {
                             (1, 6)
                         };
 
-                        let timestamp_us = if ts_resol == 9 {
-                            (raw_ts / 1000) as i64
-                        } else if ts_resol == 6 {
-                            raw_ts as i64
+                        // if_tsresol: bit 7 clear = negative power of 10,
+                        // set = negative power of 2. Out-of-range stamps make
+                        // the record malformed; it is skipped.
+                        let ticks_per_second = if ts_resol & 0x80 == 0 {
+                            10f64.powi((ts_resol & 0x7F) as i32)
                         } else {
-                            let factor = 10f64.powi(ts_resol as i32);
-                            ((raw_ts as f64 / factor) * 1_000_000.0) as i64
+                            2f64.powi((ts_resol & 0x7F) as i32)
                         };
+                        let timestamp_us = match ts_resol {
+                            9 => (raw_ts / 1000) as f64,
+                            6 => raw_ts as f64,
+                            _ => raw_ts as f64 / ticks_per_second * 1_000_000.0,
+                        };
+                        if !(0.0..=MAX_TIMESTAMP_US as f64).contains(&timestamp_us) {
+                            continue;
+                        }
+                        let timestamp_us = timestamp_us as i64;
 
                         if 20 + cap_len <= body.len() {
                             let pkt_data = &body[20..20 + cap_len];
@@ -284,7 +340,7 @@ impl<R: Read + Seek> PcapReader<R> {
                 }
                 0x00000003 => {
                     // Simple Packet Block (SPB)
-                    if body.len() >= 4 {
+                    if body.len() >= 8 {
                         let cap_len = body.len() - 8; // body length minus orig_len and trailing block len
                         let pkt_data = &body[4..4 + cap_len];
                         let link_type = self

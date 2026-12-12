@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["CICFlowMeter Rust Contributors"]
 description = "High-performance, memory-safe network traffic flow feature generator and PCAP analyzer in Rust"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 readme = "README.md"
 keywords = ["pcap", "flowmeter", "network", "ids", "cicids"]
 categories = ["network-programming", "command-line-utilities"]
@@ -43,6 +43,10 @@ path = "src/bin/main.rs"
 name = "flow_bench"
 harness = false
 
+[[bin]]
+name = "sharded_bench"
+path = "benches/sharded_bench.rs"
+
 [lib]
 name = "cicflowmeter"
 path = "src/lib.rs"
@@ -52,3 +56,13 @@ opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# Fuzzing build (examples/fuzz_harness.rs): release optimisation, but panics
+# unwind so each failing input is caught, and integer overflow is checked.
+[profile.fuzz]
+inherits = "release"
+panic = "unwind"
+overflow-checks = true
+debug-assertions = true
+lto = false
+codegen-units = 16

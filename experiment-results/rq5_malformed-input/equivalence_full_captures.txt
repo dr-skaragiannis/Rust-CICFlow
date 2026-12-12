@@ -1,0 +1,10 @@
+friday --compat: hardened 753,238 rows vs measured 753,238; identical=True
+friday default: hardened 575,699 rows vs HEAD 575,699
+  rows with any difference: 502 (0.087 %); columns: ['Flow Duration', 'Flow Bytes/s', 'Flow Packets/s', 'Flow IAT Mean', 'Flow IAT Std', 'Flow IAT Max', 'Flow IAT Min', 'Fwd IAT Total', 'Fwd IAT Mean', 'Fwd IAT Std', 'Fwd IAT Max', 'Fwd IAT Min']
+  negative values (HEAD): {'Flow Duration': 32, 'Flow IAT Min': 502, 'Fwd IAT Min': 0, 'Bwd IAT Min': 0}
+  negative values (hardened): {'Flow Duration': 0, 'Flow IAT Min': 0, 'Fwd IAT Min': 0, 'Bwd IAT Min': 0}
+wednesday --compat: hardened 868,519 rows vs measured 868,519; identical=True
+wednesday default: hardened 609,012 rows vs HEAD 609,012
+  rows with any difference: 744 (0.122 %); columns: ['Flow Duration', 'Flow Bytes/s', 'Flow Packets/s', 'Flow IAT Mean', 'Flow IAT Std', 'Flow IAT Max', 'Flow IAT Min', 'Fwd IAT Total', 'Fwd IAT Mean', 'Fwd IAT Std', 'Fwd IAT Max', 'Fwd IAT Min']
+  negative values (HEAD): {'Flow Duration': 6, 'Flow IAT Min': 744, 'Fwd IAT Min': 0, 'Bwd IAT Min': 0}
+  negative values (hardened): {'Flow Duration': 0, 'Flow IAT Min': 0, 'Fwd IAT Min': 0, 'Bwd IAT Min': 0}

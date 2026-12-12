@@ -51,19 +51,13 @@ impl PacketParser {
                     }
                     self.parse_ipv6(id, data, timestamp_us)?
                 } else {
-                    // Try parsing as raw IPv4 or IPv6 by inspecting version nibble
-                    if !data.is_empty() {
-                        let version = data[0] >> 4;
-                        if version == 4 && self.read_ipv4 {
-                            self.parse_ipv4(id, data, timestamp_us)?
-                        } else if version == 6 && self.read_ipv6 {
-                            self.parse_ipv6(id, data, timestamp_us)?
-                        } else {
-                            return Ok(None);
-                        }
-                    } else {
-                        return Ok(None);
-                    }
+                    // A link layer that produced a definite ethertype has told us
+                    // what protocol this frame carries. Anything other than IPv4/IPv6
+                    // (ARP, MPLS, LLC, non-standard encaps) is not IP, so drop it here.
+                    // Sniffing the payload's version nibble here instead would misread
+                    // arbitrary non-IP frames as IP whenever their first byte happens
+                    // to be 0x4_ or 0x6_, manufacturing flows from garbage.
+                    return Ok(None);
                 }
             }
             Ok(None) => return Ok(None),
@@ -418,8 +412,46 @@ impl PacketParser {
                 );
                 Ok(Some(pkt))
             }
+            1 | 58 => {
+                // ICMPv4 (1) and ICMPv6 (58) carry no transport ports. To keep
+                // ICMP flows separable in the canonical 5-tuple while remaining
+                // faithful to the datagram semantics of RFC 792 / RFC 4443, we
+                // synthesise pseudo-ports from the ICMP *Type* and *Code* fields:
+                // src_port <- Type, dst_port <- Code. This mirrors the
+                // CICFlowMeter convention and lets echo, unreachable, and
+                // time-exceeded traffic with different type/code pairs form
+                // distinct identified flows instead of collapsing into one.
+                let (src_port, dst_port, header_bytes, payload_bytes) = if l4_data.len() >= 2 {
+                    let icmp_type = l4_data[0] as u16;
+                    let icmp_code = l4_data[1] as u16;
+                    // ICMP header is 4 bytes (type, code, checksum) plus a
+                    // 4-byte rest-of-header field for most message types.
+                    let header = if l4_data.len() >= 8 { 8u64 } else { 4u64 };
+                    let payload = (l4_data.len() as u64).saturating_sub(header);
+                    (icmp_type, icmp_code, header, payload)
+                } else {
+                    (0, 0, 0u64, l4_data.len() as u64)
+                };
+
+                let pkt = BasicPacketInfo::new(
+                    id,
+                    src_ip,
+                    dst_ip,
+                    src_bytes,
+                    dst_bytes,
+                    src_port,
+                    dst_port,
+                    protocol,
+                    timestamp_us,
+                    payload_bytes,
+                    header_bytes,
+                    0,
+                    (false, false, false, false, false, false, false, false),
+                );
+                Ok(Some(pkt))
+            }
             _ => {
-                // Other protocol (ICMP, SCTP, IGMP, etc.)
+                // Other protocol (SCTP, IGMP, GRE, ESP, etc.)
                 let (src_port, dst_port, header_bytes, payload_bytes) = if l4_data.len() >= 4 {
                     let sp = u16::from_be_bytes([l4_data[0], l4_data[1]]);
                     let dp = u16::from_be_bytes([l4_data[2], l4_data[3]]);

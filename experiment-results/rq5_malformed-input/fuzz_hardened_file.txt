@@ -1,0 +1,8 @@
+mode: file
+elapsed_s: 1800.4
+threads: 14
+execs: 19582880
+execs_per_s: 10877
+packets_decoded: 837173050
+findings: 0
+unique_signatures: 0

@@ -1,0 +1,10 @@
+group,features,friday_r,friday_min_r,friday_exact,friday_worst,wednesday_r,wednesday_min_r,wednesday_exact,wednesday_worst
+Flow duration & directional packet counts,3,0.9999,0.9998,0.9194,Flow Duration (1.000),0.9999,0.9996,0.8621,Flow Duration (1.000)
+Payload length statistics,20,0.9991,0.9907,0.962,Bwd Packet Length Min (0.991),0.9974,0.9849,0.9349,Bwd Packet Length Min (0.985)
+Throughput & packet rates,4,0.9571,0.9382,0.892,Fwd Packets/s (0.938),0.9545,0.9444,0.8173,Fwd Packets/s (0.944)
+TCP control flags,8,0.9843,0.9198,0.9712,FIN Flag Count (0.920),0.9609,0.8876,0.9505,RST Flag Count (0.888)
+Initial advertised window,2,0.8492,0.6983,0.9792,Bwd Init Win Bytes (0.698),0.8163,0.6327,0.9659,Bwd Init Win Bytes (0.633)
+Inter-arrival time metrics,14,0.9578,0.7081,0.9519,Flow IAT Min (0.708),0.9843,0.9134,0.9175,Bwd IAT Std (0.913)
+Subflow packet & byte density,4,0.9861,0.9444,0.9821,Subflow Fwd Bytes (0.944),0.9999,0.9995,0.9725,Subflow Fwd Bytes (1.000)
+Bulk transfer & burst moments,6,0.751,0.4215,0.8159,Bwd Bulk Rate Avg (0.422),0.253,0.0642,0.6925,Bwd Bulk Rate Avg (0.064)
+Active/idle Markov bursts,10,0.9964,0.9749,0.9762,Down/Up Ratio (0.975),0.9819,0.8394,0.9673,Down/Up Ratio (0.839)

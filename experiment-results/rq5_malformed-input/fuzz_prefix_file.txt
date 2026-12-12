@@ -1,0 +1,14 @@
+mode: file
+elapsed_s: 600.0
+threads: 14
+execs: 5435189
+execs_per_s: 9058
+packets_decoded: 232233120
+findings: 201038
+unique_signatures: 6
+      200030  alloc>64MiB  -> experiments/20261211_robustness/fuzz_prefix/file\file_alloc_64MiB.bin
+         692  panic src\reader\pcap.rs:111  -> experiments/20261211_robustness/fuzz_prefix/file\file_panic_src_reader_pcap_rs_111.bin
+         166  panic src\flow\generator.rs:135  -> experiments/20261211_robustness/fuzz_prefix/file\file_panic_src_flow_generator_rs_135.bin
+          92  panic src\flow\subflow.rs:54  -> experiments/20261211_robustness/fuzz_prefix/file\file_panic_src_flow_subflow_rs_54.bin
+          44  panic src\flow\generator.rs:83  -> experiments/20261211_robustness/fuzz_prefix/file\file_panic_src_flow_generator_rs_83.bin
+          14  panic src\flow\subflow.rs:43  -> experiments/20261211_robustness/fuzz_prefix/file\file_panic_src_flow_subflow_rs_43.bin

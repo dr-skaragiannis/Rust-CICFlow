@@ -1,0 +1,10 @@
+{
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\tests\\data\\sample_traffic.pcap": 43,
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\tests\\data\\real_traffic.pcap": 402,
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\tests\\data\\benchmark_50k.pcap": 50000,
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\paper-20-Oct\\compare\\raw\\prefix\\Friday-WorkingHours_prefix500k.pcapng": 500000,
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\paper-20-Oct\\compare\\raw\\prefix\\Friday-WorkingHours_prefix500k.pcap": 500000,
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\paper-20-Oct\\compare\\raw\\prefix\\Wednesday-workingHours_prefix500k.pcap": 500000,
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\datasets\\CIC-IDS2017\\pcap\\Friday-WorkingHours.pcap": 9997874,
+  "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\datasets\\CIC-IDS2017\\pcap\\Wednesday-workingHours.pcap": 13788878
+}

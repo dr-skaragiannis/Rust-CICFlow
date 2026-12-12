@@ -1,0 +1,16 @@
+packets,active_flows,live_heap_bytes
+1,1,5420
+10,10,19678
+100,100,152921
+1000,1000,2295626
+10000,10000,18979767
+100000,100000,155394405
+1000000,1000000,2345373422
+3000000,3000000,4936866665
+# packets: 3000000
+# allocations_per_packet: 22.62
+# bytes_allocated_per_packet: 3508.0
+# peak_live_heap_bytes: 6794538459
+# active_flows_at_end: 3000000
+# finished_flows: 0
+# live_heap_bytes_per_active_flow: 1646

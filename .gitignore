@@ -1,14 +1,29 @@
-/target
-Cargo.lock
-output/
-sample_output/
-*.csv
-*.json
-*.jsonl
+# Rust build output
+/target/
+/target-*/
+**/*.rs.bk
+
+# Captures and generated inputs (see tests/data/README.md and experiment-results/README.md)
 *.pcap
-.DS_Store
 *.pcapng
-experiments/**/subsets/*
+# The two small test captures are shipped (needed for the RQ1 small workloads and the RQ5 seeds).
+!tests/data/sample_traffic.pcap
+!tests/data/real_traffic.pcap
+/datasets/
+/third_party/
+
+# Evaluation output and engine output
+/eval-out/
+/output/
+*_Flow.csv
+
+# Python
 __pycache__/
 *.pyc
-!zenodo/zenodo.json
+.venv/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

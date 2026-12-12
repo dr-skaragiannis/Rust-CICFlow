@@ -1,0 +1,8 @@
+mode: frame
+elapsed_s: 600.3
+threads: 14
+execs: 975747270
+execs_per_s: 1625440
+packets_decoded: 975747270
+findings: 0
+unique_signatures: 0

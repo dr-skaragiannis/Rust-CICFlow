@@ -175,7 +175,30 @@ impl BasicFlow {
         }
     }
 
+    /// Timestamp used for the statistics of this record. Captures can contain
+    /// packets stamped earlier than the previous packet of the flow (for example
+    /// when the two directions are captured on different queues), which would
+    /// make durations and inter-arrival times negative. The default mode treats
+    /// such a packet as arriving at the flow's last timestamp; --compat keeps the
+    /// raw stamp, as Java v4.0 does.
+    #[inline]
+    pub fn effective_ts(&self, timestamp: i64) -> i64 {
+        if self.compat_mode {
+            timestamp
+        } else {
+            timestamp.max(self.flow_last_seen)
+        }
+    }
+
     pub fn add_packet(&mut self, packet: &BasicPacketInfo) {
+        let ts = self.effective_ts(packet.timestamp);
+        let clamped;
+        let packet = if ts != packet.timestamp {
+            clamped = BasicPacketInfo { timestamp: ts, ..packet.clone() };
+            &clamped
+        } else {
+            packet
+        };
         self.update_bulk(packet);
         self.subflow.update_subflow(packet.timestamp);
         self.check_flags(packet);
@@ -201,7 +224,11 @@ impl BasicFlow {
                 self.min_seg_size_forward = self.min_seg_size_forward.min(packet.header_bytes);
             } else {
                 self.bwd_pkt_stats.add_value(packet.payload_bytes as f64);
-                self.init_win_bytes_backward = packet.tcp_window;
+                // Java v4.0 overwrites this with every backward packet; --compat
+                // keeps that, the default mode keeps the first backward window.
+                if self.compat_mode || self.bwd_packet_count == 0 {
+                    self.init_win_bytes_backward = packet.tcp_window;
+                }
                 self.b_header_bytes += packet.header_bytes;
                 self.backward_bytes += packet.payload_bytes;
                 self.bwd_packet_count += 1;

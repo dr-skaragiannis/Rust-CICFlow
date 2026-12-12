@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "timestamp": "2026-09-25T15:28:51",
+    "host": "Bloodraven",
+    "os": "Windows-10-10.0.22631-SP0",
+    "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "python_executable": "C:\\Users\\bloodraven\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\python.exe",
+    "python_bits": 64,
+    "cicflowmeter_version": "0.2.0",
+    "driver": "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\scripts\\pcmeter_driver.py",
+    "driver_sha256": "de825671cf3a7109a90a260f3a4de8cb3dde002cd6cc069cc8a6e3280c8ef16a",
+    "input": "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\datasets\\CIC-IDS2017\\pcap\\Friday-WorkingHours.pcap",
+    "input_bytes": 8839309056,
+    "input_sha256": "beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0",
+    "output_csv": "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\experiments\\20260925-140000_Bloodraven_Python_Memory_Limit_Friday\\python_friday_memory_limit.csv",
+    "output_bytes": 468118,
+    "stdout_log": "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\experiments\\20260925-140000_Bloodraven_Python_Memory_Limit_Friday\\python.stdout.log",
+    "stderr_log": "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\experiments\\20260925-140000_Bloodraven_Python_Memory_Limit_Friday\\python.stderr.log",
+    "stdout_tail": "",
+    "stderr_tail": "",
+    "command": [
+      "C:\\Users\\bloodraven\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\python.exe",
+      "-u",
+      "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\scripts\\pcmeter_driver.py",
+      "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\datasets\\CIC-IDS2017\\pcap\\Friday-WorkingHours.pcap",
+      "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\experiments\\20260925-140000_Bloodraven_Python_Memory_Limit_Friday\\python_friday_memory_limit.csv",
+      "--json"
+    ],
+    "output_flow_rows": 920
+  },
+  "result": {
+    "verdict": "job_memory_limit",
+    "forced_exit": 193,
+    "target_exit_code": 193,
+    "events": [
+      {
+        "message": 6,
+        "completion_key": 49374,
+        "overlapped": 27980
+      },
+      {
+        "message": 10,
+        "completion_key": 49374,
+        "overlapped": 27980
+      },
+      {
+        "message": 4,
+        "completion_key": 49374,
+        "overlapped": 0
+      }
+    ],
+    "configured_job_limit_bytes": 1610612736,
+    "current_job_commit_bytes": 77824,
+    "peak_job_commit_bytes": 1610616832,
+    "peak_process_commit_bytes": 1610616832,
+    "read_transfer_bytes": 0,
+    "write_transfer_bytes": 0,
+    "peak_rss_mb": 615.6484375,
+    "elapsed_s": 98.94011610001326,
+    "process_id": 27980,
+    "processing_started": true
+  },
+  "reproduction_command": "python scripts/run_memory_limit_experiment.py --input \"C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\datasets\\CIC-IDS2017\\pcap\\Friday-WorkingHours.pcap\" --memory-limit-mib 1536 --timeout 900"
+}

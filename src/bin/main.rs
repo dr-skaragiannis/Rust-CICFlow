@@ -1,5 +1,7 @@
+#![forbid(unsafe_code)]
 use clap::Parser;
 use cicflowmeter::engine::{EngineConfig, FlowEngine, OutputFormat};
+use cicflowmeter::flow::HashBackend;
 #[cfg(feature = "live-capture")]
 use cicflowmeter::reader::LiveCapture;
 use std::path::PathBuf;
@@ -58,6 +60,19 @@ struct Args {
     /// Enable legacy Java CICFlowMeter compatibility mode (replicates legacy byte comparison and counter quirks)
     #[arg(long = "compat")]
     compat: bool,
+
+    /// Active-flow-table hash backend: ahash (default), siphash, or fxhash
+    #[arg(long = "hash-backend", default_value = "ahash")]
+    hash_backend: String,
+
+    /// Profile per-packet ingestion latency and report p50/p90/p99/p99.9/max
+    #[arg(long = "latency-profile")]
+    latency_profile: bool,
+
+    /// Upper bound on active flows (0 = unbounded). When reached, the oldest
+    /// flow is exported early, so memory stays bounded under floods and scans.
+    #[arg(long = "max-flows", default_value_t = 0)]
+    max_flows: usize,
 
     /// Disable IPv4 packet parsing
     #[arg(long = "no-ipv4")]
@@ -119,6 +134,17 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    let hash_backend = match HashBackend::from_name(&args.hash_backend) {
+        Some(backend) => backend,
+        None => {
+            eprintln!(
+                "Error: unknown --hash-backend '{}' (expected ahash, siphash, or fxhash)",
+                args.hash_backend
+            );
+            std::process::exit(2);
+        }
+    };
+
     let config = EngineConfig {
         bidirectional: true,
         flow_timeout_us: args.flow_timeout,
@@ -131,6 +157,9 @@ fn main() -> anyhow::Result<()> {
         format: args.format,
         threads: args.threads,
         show_progress: !args.quiet,
+        hash_backend,
+        latency_profile: args.latency_profile,
+        max_flows: args.max_flows,
     };
 
     let engine = FlowEngine::new(config);
@@ -210,6 +239,32 @@ fn main() -> anyhow::Result<()> {
         let mut total_valid = 0u64;
         let mut total_flows = 0u64;
 
+        // Machine-readable summary: emitted unconditionally (even with --quiet)
+        // so automated harnesses can parse counts, timing, and latency without
+        // depending on human-facing formatting.
+        for (_path, stat) in &results {
+            if let Some(lat) = stat.latency {
+                eprintln!(
+                    "CICFLOW_SUMMARY packets={} valid={} flows={} elapsed_ms={} \
+lat_p50_ns={} lat_p90_ns={} lat_p99_ns={} lat_p999_ns={} lat_max_ns={}",
+                    stat.total_packets,
+                    stat.valid_packets,
+                    stat.total_flows,
+                    stat.elapsed_ms,
+                    lat.p50_ns,
+                    lat.p90_ns,
+                    lat.p99_ns,
+                    lat.p999_ns,
+                    lat.max_ns,
+                );
+            } else {
+                eprintln!(
+                    "CICFLOW_SUMMARY packets={} valid={} flows={} elapsed_ms={}",
+                    stat.total_packets, stat.valid_packets, stat.total_flows, stat.elapsed_ms,
+                );
+            }
+        }
+
         for (path, stat) in &results {
             total_pkts += stat.total_packets;
             total_valid += stat.valid_packets;
@@ -225,6 +280,13 @@ fn main() -> anyhow::Result<()> {
                 if stat.elapsed_ms > 0 {
                     let pps = (stat.total_packets as f64) / (stat.elapsed_ms as f64 / 1000.0);
                     println!("  Throughput    : {:.0} pkts/sec", pps);
+                }
+                if let Some(lat) = stat.latency {
+                    println!("  Latency p50   : {:.3} µs", lat.p50_ns as f64 / 1000.0);
+                    println!("  Latency p90   : {:.3} µs", lat.p90_ns as f64 / 1000.0);
+                    println!("  Latency p99   : {:.3} µs", lat.p99_ns as f64 / 1000.0);
+                    println!("  Latency p99.9 : {:.3} µs", lat.p999_ns as f64 / 1000.0);
+                    println!("  Latency max   : {:.3} µs", lat.max_ns as f64 / 1000.0);
                 }
             }
         }

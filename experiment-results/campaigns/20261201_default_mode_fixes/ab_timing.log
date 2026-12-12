@@ -1,0 +1,13 @@
+AB Friday-WorkingHours rep=1 old rc=0 packets=9944187 valid=9944187 flows=573290 elapsed_ms=61000
+AB Friday-WorkingHours rep=1 new rc=0 packets=9944187 valid=9944187 flows=575699 elapsed_ms=102524
+AB Friday-WorkingHours rep=2 old rc=0 packets=9944187 valid=9944187 flows=573290 elapsed_ms=143112
+AB Friday-WorkingHours rep=2 new rc=0 packets=9944187 valid=9944187 flows=575699 elapsed_ms=42158
+AB Friday-WorkingHours rep=3 old rc=0 packets=9944187 valid=9944187 flows=573290 elapsed_ms=38798
+AB Friday-WorkingHours rep=3 new rc=0 packets=9944187 valid=9944187 flows=575699 elapsed_ms=35335
+AB Wednesday-workingHours rep=1 old rc=0 packets=13732433 valid=13732433 flows=606299 elapsed_ms=53985
+AB Wednesday-workingHours rep=1 new rc=0 packets=13732433 valid=13732433 flows=609012 elapsed_ms=39912
+AB Wednesday-workingHours rep=2 old rc=0 packets=13732433 valid=13732433 flows=606299 elapsed_ms=41433
+AB Wednesday-workingHours rep=2 new rc=0 packets=13732433 valid=13732433 flows=609012 elapsed_ms=38596
+AB Wednesday-workingHours rep=3 old rc=0 packets=13732433 valid=13732433 flows=606299 elapsed_ms=40355
+AB Wednesday-workingHours rep=3 new rc=0 packets=13732433 valid=13732433 flows=609012 elapsed_ms=37602
+AB-DONE

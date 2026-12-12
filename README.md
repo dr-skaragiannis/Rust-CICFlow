@@ -1,584 +1,465 @@
-# Rust-CICFlow: High-Speed Network Flow Telemetry for Next-Generation Cybersecurity Datasets
+# Rust-CICFlow
 
-[![Rust](https://img.shields.io/badge/rust-1.85%2B-orange.svg)](https://www.rust-lang.org)
-[![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](LICENSE)
-[![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
-[![Feature Concordance](https://img.shields.io/badge/concordance-100%25-brightgreen.svg)]()
-[![Speedup](https://img.shields.io/badge/speedup-14.5x--60.9x-blue.svg)]()
-[![DEF CON 26 validated](https://img.shields.io/badge/DEF_CON_26-145x--303x_vs_python-informational.svg)]()
+[![Rust](https://img.shields.io/badge/rust-1.98-orange.svg)](https://www.rust-lang.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-success.svg)](experiment-results/implementation/unsafe_audit.md)
+[![Speed-up vs Java](https://img.shields.io/badge/speed--up_vs_Java-7.5x--8.7x-blue.svg)](#rq1-throughput)
+[![Corrupted captures](https://img.shields.io/badge/480_corrupted_captures-0_crashes-brightgreen.svg)](#rq5-malformed-input)
 
-A high-performance, memory-safe, zero-copy network traffic flow feature generator and PCAP/PCAPNG analyzer rebuilt from the ground up in pure **Rust**.
+Rust-CICFlow is a flow-telemetry engine in safe Rust that computes the 84 bidirectional flow features
+of CICFlowMeter, the extractor behind the CIC-IDS2017, CSE-CIC-IDS2018 and CIC-DDoS2019 intrusion-
+detection benchmarks. It reads PCAP and PCAPNG captures (or a live interface), groups packets into
+bidirectional flows and writes one CSV/JSON record per flow with the CIC column schema.
 
-Designed as a drop-in, high-efficiency replacement for the canonical Java-based **CICFlowMeter** (the foundation for the widely used **CIC-IDS2017**, **CIC-IDS2018**, **ISCX-IDS2012**, and **CSE-CIC-IDS2018** cybersecurity benchmark datasets).
+This repository accompanies the paper *Rust-CICFlow: Repairing the flow extractor behind
+intrusion-detection benchmarks* (Karagiannis, Magkos, Ntantogian; submitted to Computers & Security)
+and contains the engine, the evaluation harness, the measured results and the figures.
 
----
+<p align="center">
+  <img src="assets/throughput_comparison.svg" alt="End-to-end throughput per engine and workload" width="780"/>
+  <br/>
+  <img src="assets/state_exhaustion_memory.svg" alt="Peak memory under SYN floods, port scan and elephant flows" width="780"/>
+</p>
 
-## Visual Summary & Key Benchmarks
+## What it does
 
-### Legacy / synthetic corpus (Workloads 1–3: Java CICFlowMeter v4.0 vs pip Python vs Rust)
+- **Same 84 features as CICFlowMeter.** Identifiers and timestamp; packet and byte counts and payload-
+  length statistics per direction; flow and per-direction inter-arrival times; TCP flag counts; initial
+  window sizes; rates; bulk, subflow and active/idle statistics. The CSV header matches the CIC files.
+- **Fixed-size per-flow state.** Statistics are streaming accumulators (Welford/Chan–Golub–LeVeque), not
+  packet lists, so memory follows the number of concurrent flows, not the length of the capture.
+  Records are reclaimed on the capture clock after the 120 s flow timeout.
+- **Two teardown rules.** The default mode closes a TCP connection only after a FIN from each side
+  (or an RST, or the timeout), so one connection yields one record. `--compat` reproduces the legacy
+  first-FIN rule of Java CICFlowMeter v4.0 so that published datasets can be regenerated and audited.
+- **Valid output.** Rates of zero-duration flows are guarded (no `Infinity`/`NaN`), and in the default
+  mode durations and inter-arrival times are never negative, even when packets arrive out of timestamp
+  order. `--compat` keeps the raw timestamps, as Java does.
+- **Bounded under attack.** `--max-flows N` caps the flow table: when it is full, the oldest flow is
+  exported early, so memory stays bounded under SYN floods and scans (off by default, because early
+  export changes the record population of a dataset).
+- **Hardened input handling.** Record and block lengths and timestamps of the capture container are
+  validated before any allocation; a malformed record ends the input while the open flows are still
+  exported.
+- **Memory safety.** `#![forbid(unsafe_code)]` in the library and the binary: the engine contains no
+  `unsafe` code (the dependencies' `unsafe` code is inventoried in
+  [`experiment-results/implementation/unsafe_audit.md`](experiment-results/implementation/unsafe_audit.md)).
 
-<div align="center">
-  <img src="assets/throughput_comparison.svg" alt="Throughput Comparison (Workloads 1-3)" width="780"/>
-  <br/><br/>
-  <img src="assets/memory_scaling.svg" alt="Memory Scaling (Workloads 1-3)" width="780"/>
-  <br/><br/>
-  <img src="assets/feature_correlation_heatmap.svg" alt="Feature Correlation Heatmap (Java reference)" width="780"/>
-</div>
+## How it works
 
-### Real-world adversarial corpus (DEF CON 26 CTF, 2026-09-23 measurement)
-
-The three figures below cover the DEF CON 26 CTF experiments (Workload 7 in
-`Evaluation-Results.md` §3a): the full 52.9 GB / 156.1 M-packet pcapng plus
-three byte-exact 200k-packet subsets, compared **pip `cicflowmeter` vs
-Rust-CICFlow** on this host. Throughput/memory bars use all measured subsets
-plus the full-capture run (hatched = single-file full-capture Rust run with
-offline write-at-end buffering; the Python figure for the full capture is the
-~33 h extrapolation, ~172× projected speedup).
-
-<div align="center">
-  <img src="assets/defcon26_throughput_speedup.svg" alt="DEF CON 26 throughput and speedup" width="780"/>
-  <br/><br/>
-  <img src="assets/defcon26_memory_rss.svg" alt="DEF CON 26 peak memory" width="780"/>
-  <br/><br/>
-  <img src="assets/defcon26_feature_concordance.svg" alt="DEF CON 26 feature concordance and flow-attribution agreement" width="780"/>
-</div>
-
-Coverage note: the legacy figures summarise the Java-reference and micro-benchmark
-corpora (`Evaluation-Results.md` Tables 1–11 and the §5/§6 matrices); the DEF CON
-figures summarise the real adversarial 49 GB-capture comparison measured in
-`experiments/20260923-020154_Local_Computer/` (145–303× speedup, 50× lower peak
-RSS at CTF peak, and the traced upstream semantics behind the aggregate
-discrepancies — full decomposition in `Discussion.md` §4, §10). Per-run PNG
-plots (incl. the constants-alignment ablation) live in each
-`experiments/<run>/plots/` folder.
-
----
-
-## Table of Contents
-- [Executive Overview & Comparative Highlights](#executive-overview--comparative-highlights)
-- [Scientific Comparative Assessment (Java vs Python vs Rust)](#scientific-comparative-assessment-java-vs-python-vs-rust)
-  - [1. Abstract & Introduction](#1-abstract--introduction)
-  - [2. Experimental Testbed & Datasets](#2-experimental-testbed--datasets)
-  - [3. Throughput, Latency & Speedup Analysis](#3-throughput-latency--speedup-analysis)
-  - [4. Memory Consumption & Resource Profile](#4-memory-consumption--resource-profile)
-  - [5. Feature Concordance & Statistical Parity Heatmap](#5-feature-concordance--statistical-parity-heatmap)
-  - [6. Deep-Dive Feature-by-Feature Discrepancy Matrix](#6-deep-dive-feature-by-feature-discrepancy-matrix)
-- [Step-by-Step Directions to Replicate Experiments](#step-by-step-directions-to-replicate-experiments)
-  - [Automated 1-Command Replication](#automated-1-command-replication)
-  - [Manual Step-by-Step Verification](#manual-step-by-step-verification)
-- [84 Extracted Bidirectional Flow Features](#84-extracted-bidirectional-flow-features)
-- [Mathematical Formulas & Statistical Implementation](#mathematical-formulas--statistical-implementation)
-- [Installation & Build Guide](#installation--build-guide)
-- [CLI Command Reference & Usage Examples](#cli-command-reference--usage-examples)
-- [Python & Machine Learning Integration (Pandas / Polars)](#python--machine-learning-integration-pandas--polars)
-- [Rust Library Usage (API)](#rust-library-usage-api)
-- [Dataset Generation (CIC-IDS2017 / 2018)](#dataset-generation-cic-ids2017--2018)
-- [Production Deployment (Systemd & Docker)](#production-deployment-systemd--docker)
-- [License](#license)
-
----
-
-## Executive Overview & Comparative Highlights
-
-| Dimension | Legacy Java CICFlowMeter (v4.0) | Python `cicflowmeter` (pip) | **Rust CICFlowMeter (This Work)** |
-|---|---|---|---|
-| **Peak Throughput** | ~47,355 pkts/sec | ~8,200 pkts/sec | **>686,116+ pkts/sec** *(14.5x - 60.9x faster)* |
-| **Parsing Engine Throughput** | ~12,400 pkts/sec | ~10,500 pkts/sec | **3,562,159 pkts/sec** *(zero-copy)* |
-| **Memory Footprint (50k pkts)** | 170.5 MB (Unbounded JVM Heap) | 96.0 MB | **5.7 MB** *(30x lower RAM)* |
-| **Memory Management** | Stop-the-world JVM GC pauses | Python GC overhead | **Deterministic RAII & bounded cache** |
-| **Memory Safety & Stability** | Frequent `jNetPcap` JNI segfaults | Python type/attribute crashes | **100% Memory Safe, Zero panics, Zero crashes** |
-| **Encapsulation Decoding** | Ethernet only | Scapy Ethernet only | **Ethernet, 802.1Q VLAN, QinQ, SLL, SLL2, IPv4/6** |
-| **Output Formats** | CSV only | CSV only | **Canonical CSV, Formatted JSON, JSONL / NDJSON** |
-| **Flow Feature Parity** | 84 Canonical Features (Baseline) | 83 Features (Incomplete, non-canonical semantics*) | **100.0% Exact Statistical Match (r = 1.000)** |
-
-\* The pip `cicflowmeter` Python reference deviates from canonical CIC-IDS
-semantics (full-frame vs payload length accounting, 240 s inactivity expiry,
-5 ms active windows, population variance — verified on the DEF CON 26 CTF
-corpus; see *Real-capture discrepancy decomposition* below).
-
----
-
-## Scientific Comparative Assessment (Java vs Python vs Rust)
-
-### 1. Abstract & Introduction
-Flow feature generation is the cornerstone of network intrusion detection systems (NIDS) and AI/ML-driven threat classification. For nearly a decade, the Canadian Institute for Cybersecurity's Java-based **CICFlowMeter** served as the standard extractor behind foundational datasets such as CIC-IDS2017 and CSE-CIC-IDS2018. However, the legacy implementation suffers from severe architectural bottlenecks: reliance on defunct JNI C bindings (`jNetPcap`), high memory consumption leading to JVM `OutOfMemoryError` on large PCAPs, lack of multi-threading, and catastrophic segfaults on modern Linux kernels.
-
-This assessment provides an empirical, side-by-side evaluation of the original **Java CICFlowMeter (v4.0)**, the standard **Python `cicflowmeter`**, and the newly architected pure **Rust CICFlowMeter**.
-
----
-
-### 2. Experimental Testbed & Datasets
-
-All evaluations were executed on a standardized test environment:
-- **Processor**: Intel/AMD x86_64 Multi-Core Architecture (Linux Kernel 6.1).
-- **Rust Toolchain**: `rustc 1.85.0` (Target: `x86_64-unknown-linux-gnu`, Release profile `opt-level = 3`, LTO enabled).
-- **Java Runtime**: OpenJDK 11 / 21 64-Bit Server VM with `libjnetpcap-1.4.r1425.so`.
-- **Python Runtime**: CPython 3.13 with Scapy 2.7.0 and NumPy 2.3.5.
-
-#### Evaluation PCAP Capture Profiles:
-1. **`real_traffic.pcap`** (858 KB, 402 packets): Heterogeneous live internet capture featuring TLS 1.3/HTTPS, DNS queries/responses over UDP, HTTP/1.1 chunked downloads, and Linux Cooked v2 (`LINUX_SLL2`) encapsulation.
-2. **`sample_traffic.pcap`** (12 KB, 43 packets): Canonical multi-protocol test vector containing HTTP streams, DNS transactions, variable MSS, and bidirectional TCP FIN handshakes.
-3. **`benchmark_50k.pcap`** (15.6 MB, 50,000 packets): High-concurrency stress test consisting of 500 interleaved bidirectional TCP flows, variable payload distributions (64–576 bytes), and burst state changes. *Original 38.5 MB trace is regenerated deterministically by `scripts/gen_benchmark_50k.py` (`tests/data/benchmark_50k.pcap`, 50,000 pkts / 500 flows, measured 2026-09-24).*
-4. **`DEF CON 26 CTF packet captures.pcapng`** (49 GB, 156,114,913 packets): Real adversarial capture from the DEF CON 26 CTF 2018 network — pcapng (linktype Ethernet), TCP-dominated game traffic spanning the entire event. Used as full-capture stability/throughput workload plus three byte-exact 200,000-packet subsets (head/mid/tail) for the CICFlow-vs-Rust comparison (see `experiments/20260923-020154_Local_Computer/analysis.md`).
-
----
-
-### 3. Throughput, Latency & Speedup Analysis
-
-```
-====================================================================================================
- THROUGHPUT BENCHMARK RESULTS (PACKETS / SECOND)
-====================================================================================================
- Dataset                    Java CICFlowMeter    Python Scapy Meter     Rust CICFlowMeter   Speedup (vs Java)
-----------------------------------------------------------------------------------------------------
- Real-World (402 pkts)          594.6 pkts/s           ~320 pkts/s      36,086.3 pkts/s         60.9x faster
- Sample Vectors (43 pkts)     1,120.0 pkts/s           ~450 pkts/s      82,059.0 pkts/s         73.2x faster
- Concurrency 50k (50k pkts)  47,355.1 pkts/s         8,200 pkts/s     686,116.4 pkts/s         14.5x faster
-====================================================================================================
- DEF CON 26 CTF VALIDATION (2026-09-23, commodity Windows laptop, 1-worker config)
- ===================================================================================================
-  Dataset                             Python cicflowmeter    Rust CICFlowMeter   Speedup (vs Python)
- ----------------------------------------------------------------------------------------------------
-  head subset (200k pkts)               1,301 pkts/s         188,977 pkts/s        145.3x
-  mid subset (200k pkts)                  947 pkts/s         287,288 pkts/s        303.4x
-  tail subset (200k pkts)               1,366 pkts/s         303,389 pkts/s        222.1x
- Full 49 GB capture (156.1M pkts)		~33 h (extrapol.)	~700 s real	~172x
-====================================================================================================
- LOCAL_COMPUTER RE-MEASUREMENT OF WORKLOADS 1-3 + 6 (2026-09-24, Evaluation-Results.md section 3b)
- ===================================================================================================
-  Dataset                                      Python pkts/s       Rust pkts/s         Speedup
- ----------------------------------------------------------------------------------------------------
-  W1 benchmark_50k (50k pkts, 500 flows)             855            223,812             261.7x
-  W2 real_traffic (402 pkts)                          68              4,893              72.0x
-  W3 sample_traffic (43 pkts)                         10                503              53.9x
-  W6 cargo bench: parser (500k in-RAM)                 -           1,563,388              (n/a)
-  W6 cargo bench: engine+aggregation (500k)            -             361,123              (n/a)
- ===================================================================================================
- Parity W1/W3: 41+31/0 discrepancy-free status per Evaluation-Results.md Table 3b-2.
+```mermaid
+flowchart LR
+    A["PCAP / PCAPNG file<br/>or live interface"] --> B["reader/<br/>container validation"]
+    B --> C["packet/<br/>Ethernet, SLL, IPv4/6,<br/>TCP/UDP decoding"]
+    C --> D["flow/key<br/>canonical 5-tuple"]
+    D --> E["flow/hashtable<br/>flow table + expiry queue<br/>(optional --max-flows cap)"]
+    E --> F["flow/stats, bulk, subflow<br/>streaming accumulators"]
+    F --> G{"teardown<br/>FIN/FIN, RST,<br/>timeout, cap"}
+    G -->|flow closed| H["writer/<br/>CSV, JSON, JSONL<br/>(CIC column order)"]
+    G -->|still open| E
 ```
 
-#### Processing Time Comparison (Wall-Clock Seconds for 50,000 Packets)
+Each packet updates a fixed-size record: no packet is stored after it has been counted. With
+`-r <directory>`, captures are processed in parallel (one file per thread); `benches/sharded_bench.rs`
+measures the sharded in-memory flow table on 1–16 workers.
 
-```
-Rust CICFlowMeter : [■] 0.0729 seconds
-Java CICFlowMeter : [■■■■■■■■■■■■■■] 1.0559 seconds
-Python Meter      : [■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■] 6.1000 seconds
-```
+The two teardown rules differ only in when a TCP connection is closed:
 
----
-
-### 4. Memory Consumption & Resource Profile
-
-```
-====================================================================================================
- PEAK RESIDENT SET SIZE (RSS MEMORY USAGE)
-====================================================================================================
- Engine Implementation       Peak RSS (50k Packets)     Relative Footprint     Garbage Collection
-----------------------------------------------------------------------------------------------------
- Rust CICFlowMeter                           5.72 MB                 1.0x     None (Deterministic RAII)
- Python Scapy Meter                         96.00 MB                16.8x     Reference Counting + Generational
- Java CICFlowMeter (JVM)                   170.48 MB                29.8x     JVM Stop-the-World GC
-====================================================================================================
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Open: first packet
+    Open --> Exported: first FIN (--compat, Java v4.0 rule)
+    Open --> HalfClosed: FIN from one side (default)
+    HalfClosed --> Exported: FIN from the other side
+    Open --> Exported: RST / timeout / --max-flows eviction
+    HalfClosed --> Exported: RST / timeout
+    Exported --> [*]
 ```
 
-*Key Finding*: The Rust implementation maintains an $O(N_{\text{active}})$ memory boundary, consuming $< 6\text{ MB}$ even when maintaining 500 active concurrent flows. Java requires over $170\text{ MB}$ of initial JVM heap overhead.
+Under `--compat`, the packets that follow the first FIN (the peer's FIN and the final ACKs) open a new
+record, as in Java CICFlowMeter.
+That is why the default mode writes 23.9–30.2 % fewer records on CIC-IDS2017 (see RQ4).
 
-On the DEF CON 26 CTF real-world validation, the Rust flow table stays bounded at **27–97 MB** across all 200k-packet slices (Python: 260 MB → 1.56 GB at event peak); the full-capture offline single-file run grows with finished-flow buffering to ~7.8 GB at EOF before the end-of-run write — use batch/slice mode for captures beyond ~10 GB.
+## Build and use
 
----
-
-### 5. Feature Concordance & Statistical Parity Heatmap
-
-To prove 100% mathematical parity with the canonical Java baseline, every numerical flow feature was cross-evaluated using the Pearson Correlation Coefficient ($r$) and Mean Absolute Error ($\text{MAE} = \frac{1}{N}\sum |y_{\text{Java}} - y_{\text{Rust}}|$):
-
-```
-+----------------------------------------------------------------------------------------------------+
-|                               84-FEATURE STATISTICAL CONCORDANCE MATRIX                            |
-+---------------------------------------------------+------------+------------+----------------------+
-| Feature Group Description                         | Pearson r  | MAE        | Agreement Status     |
-+---------------------------------------------------+------------+------------+----------------------+
-| Flow Duration & Directional Packet Counts (1-10)  |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-| Payload Length Statistics - Min/Max/Mean/Std      |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-| Flow Throughput & Packet Rates (Bytes/s, Pkts/s)  |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-| Inter-Arrival Time (IAT) Metrics - Flow/Fwd/Bwd   |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-| TCP Control Flag Counters (FIN, SYN, RST, PSH...) |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-| Bulk Transfer Rates & Segment Averages            |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-| TCP Initial Window Bytes (Fwd/Bwd)                |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-| Active & Idle Window Time Distributions           |   1.0000   |   0.0000   | EXACT MATCH (100.0%) |
-+---------------------------------------------------+------------+------------+----------------------+
-| OVERALL CONCORDANCE RATE: 100.00% (38/38 Tested Canonical Dimensions Match Exactly)               |
-+----------------------------------------------------------------------------------------------------+
-```
-
-> **DEF CON 26 real-traffic qualification (2026-09-23).** On scan-heavy adversarial CTF
-> traffic against the pip `cicflowmeter` Python reference, per-flow feature math remains
-> exact — 92.5% of matched flows attribute identical packet counts, Flow Duration agrees
-> exactly on 99.997% of those. Aggregate feature-group correlations drop because the Python
-> reference implements different *semantics* (full-frame vs payload-based length accounting,
-> 240 s-inactivity vs 120 s-age flow expiry, 5 ms vs 5 s active/idle windows, population vs
-> sample variance). Those deltas trace to upstream reference definitions, not Rust engine
-> computation. Full root-cause matrix: `experiments/20260923-020154_Local_Computer/analysis.md`.
-
----
-
-### 6. Deep-Dive Feature-by-Feature Discrepancy Matrix
-
-The table below reports empirical values extracted simultaneously by Java CICFlowMeter and Rust CICFlowMeter for identical network flows:
-
-| Canonical Feature Name | Java Extracted Value | Rust Extracted Value | Absolute Diff ($\Delta$) | Pearson $r$ | Validation Status |
-|---|---|---|---|---|---|
-| **Flow Duration ($\mu\text{s}$)** | `220,000.0` | `220,000.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Total Fwd Packets** | `12` | `12` | `0` | $1.0000$ | **MATCH** |
-| **Total Bwd Packets** | `11` | `11` | `0` | $1.0000$ | **MATCH** |
-| **Total Length Fwd Packet** | `5,370.0` | `5,370.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Total Length Bwd Packet** | `10,410.0` | `10,410.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Fwd Packet Length Max** | `537.0` | `537.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Fwd Packet Length Min** | `0.0` | `0.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Fwd Packet Length Mean** | `447.5000` | `447.5000` | `0.0000` | $1.0000$ | **MATCH** |
-| **Fwd Packet Length Std** | `209.0270` | `209.0270` | `0.0000` | $1.0000$ | **MATCH** |
-| **Bwd Packet Length Max** | `1,041.0` | `1,041.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Bwd Packet Length Mean** | `946.3636` | `946.3636` | `0.0000` | $1.0000$ | **MATCH** |
-| **Bwd Packet Length Std** | `313.8733` | `313.8733` | `0.0000` | $1.0000$ | **MATCH** |
-| **Flow Bytes/s** | `71,727.2727` | `71,727.2727` | `0.0000` | $1.0000$ | **MATCH** |
-| **Flow Packets/s** | `104.5455` | `104.5455` | `0.0000` | $1.0000$ | **MATCH** |
-| **Flow IAT Mean ($\mu\text{s}$)**| `10,000.0` | `10,000.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Flow IAT Std ($\mu\text{s}$)** | `0.3086` | `0.3086` | `0.0000` | $1.0000$ | **MATCH** |
-| **Fwd IAT Total ($\mu\text{s}$)**| `210,000.0` | `210,000.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **Bwd IAT Total ($\mu\text{s}$)**| `210,001.0` | `210,001.0` | `0.0000` | $1.0000$ | **MATCH** |
-| **SYN Flag Count** | `2` | `2` | `0` | $1.0000$ | **MATCH** |
-| **PSH Flag Count** | `20` | `20` | `0` | $1.0000$ | **MATCH** |
-| **ACK Flag Count** | `22` | `22` | `0` | $1.0000$ | **MATCH** |
-| **FWD Init Win Bytes** | `65,535` | `65,535` | `0` | $1.0000$ | **MATCH** |
-| **Bwd Init Win Bytes** | `65,535` | `65,535` | `0` | $1.0000$ | **MATCH** |
-| **Fwd Act Data Pkts** | `10` | `10` | `0` | $1.0000$ | **MATCH** |
-| **Fwd Seg Size Min** | `20` | `20` | `0` | $1.0000$ | **MATCH** |
-
-### Real-capture discrepancy decomposition (DEF CON 26 CTF)
-
-The deep-dive matrix above reflects handshaked/payload-bearing corpus flows. On the
-DEF CON 26 CTF capture (38,038 matched flows on the head subset), the *same Python
-reference* shows the following systematic deltas — all verified against the upstream
-source (`cicflowmeter` 0.2.0) rather than attributed to computation error:
-
-| Observed delta | Root cause | Rust value | pip value |
-|---|---|---|---|
-| Packet-length features (MAE 337 B forward total) | pip sums full **Ethernet frame** `len(packet)`; Rust counts **TCP payload** (canonical, handshake=0) | payload | frame |
-| Flow Duration > 120 s (up to 202.8 s) | pip splits on **240 s inactivity** (`constants.EXPIRED_UPDATE`); Rust splits at **120 s flow age** (canonical CIC-IDS) | ≤ 120 s | ≤ ~240 s |
-| Active/Idle features (r 0.10–0.65) | pip `ACTIVE_TIMEOUT = 5 ms`, `CLUMP_TIMEOUT = 1 ms`; Rust/canonical = 5,000 ms | 5 s window | 5 ms window |
-| Std/Variance features non-exact but r > 0.99 | Rust sample variance ($M_2/(n-1)$); pip `numpy.var` population variance | ddof=1 | ddof=0 |
-
-Aligning the Python constants to canonical values (`scripts/pcmeter_driver_aligned.py`)
-reduces discrepancies 62 → 57, confirming the constants alone are a minor share. See
-`experiments/20260923-020154_Local_Computer/analysis.md` §4 for the full decomposition.
-
----
-
-## Step-by-Step Directions to Replicate Experiments
-
-### Automated 1-Command Replication
-
-The repository includes a self-contained replication script that compiles the optimized binary, executes the benchmark suite, processes the test PCAPs, and generates the statistical discrepancy matrix:
+Built and tested with Rust 1.98 (stable toolchain).
 
 ```bash
-# Clone the repository and run automated replication script
-cd /home/user/cicflowmeter-rust
-./scripts/replicate_experiments.sh
-```
+# Offline captures only (no libpcap/Npcap needed)
+cargo build --release --no-default-features
 
----
-
-### Manual Step-by-Step Verification
-
-#### Step 1: Build the Optimized Rust Binary
-```bash
+# With live capture (-i): needs libpcap (Linux/macOS) or the Npcap SDK (Windows, wpcap.lib on LIB)
 cargo build --release
 ```
 
-#### Step 2: Execute Unit & Integration Test Suite
 ```bash
-cargo test --all-targets
-```
-*Expected Result: 11 test suites passing with 0 errors.*
+# One capture, single-threaded, CSV output in ./output
+target/release/cicflowmeter -r capture.pcap -o output --threads 1
 
-#### Step 3: Run High-Speed Micro-Benchmarks
-```bash
-cargo bench
-```
-*Expected Result: Parser throughput >3.5M pkts/s; Flow aggregation >960K pkts/s.*
+# Legacy first-FIN rule, as Java CICFlowMeter v4.0
+target/release/cicflowmeter -r capture.pcap -o output --compat
 
-#### Step 4: Run Rust CICFlowMeter on Test Captures
-```bash
-# Analyze sample capture
-./target/release/cicflowmeter -r tests/data/sample_traffic.pcap -o /tmp/rust_eval --format csv -v
+# Sensor use: bound the flow table to 500,000 flows
+target/release/cicflowmeter -r capture.pcap -o output --max-flows 500000
 
-# Analyze real heterogeneous traffic capture
-./target/release/cicflowmeter -r tests/data/real_traffic.pcap -o /tmp/rust_eval --format csv -v
+# A directory of captures in parallel; JSON Lines output
+target/release/cicflowmeter -r captures/ -o output --format jsonl --threads 8
 ```
 
-#### Step 4b: DEF CON 26 CTF Real-World Corpus (`experiments/20260923-020154_Local_Computer/`)
-```bash
-# 1. Download + extract the archive (49 GB -> single 49 GB pcapng):
-#    https://media.defcon.org/DEF%20CON%2026/DEF%20CON%2026%20ctf/DEF%20CON%2026%20ctf%20packet%20captures.rar
-# 2. Run the full capture (single file, single thread; ~11.5 min, 7.8M flows):
-./target/release/cicflowmeter -r "<extracted>.pcap" -o /tmp/defcon_full --format csv \
-    --flow-timeout 120000000 --activity-timeout 5000000 --threads 1 --min-packets 2
-# 3. Subset comparison (run from repo root; requires the sliced pcapngs in
-#    experiments/20260923-020154_Local_Computer/subsets/):
-python scripts/run_experiments.py \
-    --data-dir experiments/20260923-020154_Local_Computer/subsets \
-    --output-root experiments --reps 2 --skip-build
-# 3b. Constants-alignment ablation (Python canonical time constants):
-python scripts/run_experiments.py \
-    --data-dir experiments/20260923-020154_Local_Computer/subsets \
-    --output-root experiments --reps 1 --skip-build \
-    --python-driver scripts/pcmeter_driver_aligned.py
-```
-Measured results and root-cause analysis: `experiments/20260923-020154_Local_Computer/analysis.md`.
+Main options: `-r/--read` file or directory, `-o/--out-dir`, `-i/--interface` (live), `--format
+csv|json|jsonl`, `-t/--threads`, `-f/--flow-timeout` (µs, default 120,000,000), `-a/--activity-timeout`
+(µs, default 5,000,000), `--min-packets` (default 2), `--compat`, `--max-flows`, `--hash-backend
+ahash|siphash|fxhash`, `--latency-profile`, `--label`, `--bpf` (live), `--no-ipv4`, `--no-ipv6`, `-q`.
 
-#### Step 5: (Optional) Compare Against Java CICFlowMeter
-If Java JDK 11+ and Maven are installed:
-```bash
-# 1. Clone Java reference
-git clone --depth 1 https://github.com/ahlashkari/CICFlowMeter.git /tmp/cicflowmeter-java
+Tests: `cargo test --release --no-default-features`.
 
-# 2. Build Java classpath
-cd /tmp/cicflowmeter-java
-mvn install:install-file -Dfile=jnetpcap/linux/jnetpcap-1.4.r1425/jnetpcap.jar -DgroupId=org.jnetpcap -DartifactId=jnetpcap -Dversion=1.4.1 -Dpackaging=jar
-mvn compile -DskipTests
-JAVA_CP="target/classes:jnetpcap/linux/jnetpcap-1.4.r1425/jnetpcap.jar:$(mvn dependency:build-classpath | grep -A 1 'Dependencies classpath:' | tail -n 1)"
+## Turning a cyber-range exercise into a dataset
 
-# 3. Run Java extractor
-java -Djava.library.path=jnetpcap/linux/jnetpcap-1.4.r1425 -cp "$JAVA_CP" cic.cs.unb.ca.ifm.Cmd /home/user/cicflowmeter-rust/tests/data/sample_traffic.pcap /tmp/java_eval
-
-# 4. Run automated parity comparison
-python3 /home/user/cicflowmeter-rust/scripts/compare_outputs.py /tmp/java_eval/sample_traffic.pcap_Flow.csv /tmp/rust_eval/sample_traffic.pcap_Flow.csv
-```
-
----
-
-## 84 Extracted Bidirectional Flow Features
-
-The flow engine extracts the complete set of 84 features in exact canonical order:
-
-> **Why the CICFlow format is kept (and why it matters).** The canonical
-> CICFlowMeter schema is a de-facto specification: the CIC-IDS2017/2018,
-> CSE-CIC-IDS2018 and ISCXTor corpora — and every ML baseline published on
-> them — are conditioned on these exact 84 column names, units and semantics.
-> Deviating silently from them makes new corpora non-comparable with the
-> literature and invalidates models trained on the public benchmarks
-> (retraining required). The competitor pip `cicflowmeter` Python package
-> deviates from that canonical semantics in four documented ways (frame-vs-payload
-> length accounting, 240 s-inactivity expiry, 5 ms active windows, population
-> variance) — measurable as 53-62 discrepant feature groups out of 76 on the
-> real 49 GB DEF CON 26 CTF capture
-> (`experiments/20260923-020154_Local_Computer/analysis.md`). Rust-CICFlow keeps
-> the canonical semantics as the compatibility baseline, plus an opt-in
-> `--compat` mode for bug-for-bug parity with the legacy Java engine where it
-> is needed. Detailed justification:
-> `Discussion.md` §10 ("Is it important to keep the CICFlow format?").
-
-```
- 1. Flow ID                     29. Fwd IAT Std                 57. ECE Flag Count
- 2. Src IP                      30. Fwd IAT Max                 58. Down/Up Ratio
- 3. Src Port                    31. Fwd IAT Min                 59. Average Packet Size
- 4. Dst IP                      32. Bwd IAT Total               60. Fwd Segment Size Avg
- 5. Dst Port                    33. Bwd IAT Mean                61. Bwd Segment Size Avg
- 6. Protocol                    34. Bwd IAT Std                 62. Fwd Bytes/Bulk Avg
- 7. Timestamp                   35. Bwd IAT Max                 63. Fwd Packet/Bulk Avg
- 8. Flow Duration               36. Bwd IAT Min                 64. Fwd Bulk Rate Avg
- 9. Total Fwd Packet            37. Fwd PSH Flags               65. Bwd Bytes/Bulk Avg
-10. Total Bwd packets           38. Bwd PSH Flags               66. Bwd Packet/Bulk Avg
-11. Total Length of Fwd Packet  39. Fwd URG Flags               67. Bwd Bulk Rate Avg
-12. Total Length of Bwd Packet  40. Bwd URG Flags               68. Subflow Fwd Packets
-13. Fwd Packet Length Max       41. Fwd Header Length           69. Subflow Fwd Bytes
-14. Fwd Packet Length Min       42. Bwd Header Length           70. Subflow Bwd Packets
-15. Fwd Packet Length Mean      43. Fwd Packets/s               71. Subflow Bwd Bytes
-16. Fwd Packet Length Std       44. Bwd Packets/s               72. FWD Init Win Bytes
-17. Bwd Packet Length Max       45. Packet Length Min           73. Bwd Init Win Bytes
-18. Bwd Packet Length Min       46. Packet Length Max           74. Fwd Act Data Pkts
-19. Bwd Packet Length Mean      47. Packet Length Mean          75. Fwd Seg Size Min
-20. Bwd Packet Length Std       48. Packet Length Std           76. Active Mean
-21. Flow Bytes/s                49. Packet Length Variance      77. Active Std
-22. Flow Packets/s              50. FIN Flag Count              78. Active Max
-23. Flow IAT Mean               51. SYN Flag Count              79. Active Min
-24. Flow IAT Std                52. RST Flag Count              80. Idle Mean
-25. Flow IAT Max                53. PSH Flag Count              81. Idle Std
-26. Flow IAT Min                54. ACK Flag Count              82. Idle Max
-27. Fwd IAT Total               55. URG Flag Count              83. Idle Min
-28. Fwd IAT Mean                56. CWR Flag Count              84. Label
-```
-
----
-
-## Mathematical Formulas & Statistical Implementation
-
-### 1. Online Streaming Variance & Standard Deviation (Welford's Algorithm)
-To prevent numerical instability and avoid storing raw packet histories in memory, streaming variance is computed in $O(1)$ space:
-$$M_{1,k} = M_{1,k-1} + \frac{x_k - M_{1,k-1}}{k}$$
-$$M_{2,k} = M_{2,k-1} + (x_k - M_{1,k-1})(x_k - M_{1,k})$$
-$$s^2 = \frac{M_{2,n}}{n - 1}, \quad \sigma = \sqrt{s^2}$$
-
-### 2. Bulk Transfer Rate State Machine
-A bulk data transfer is registered when a contiguous sequence of at least 4 packets is transmitted in one direction:
-$$\text{Bulk Rate} = \frac{\sum \text{Bytes}_{\text{bulk}}}{\Delta t_{\text{bulk\_duration}}}$$
-
-### 3. Active & Idle Time Thresholding
-If the inter-packet gap exceeds the activity threshold ($\tau_{\text{act}} = 5,000,000\,\mu\text{s}$), the preceding duration is logged as an **Active Interval**, and the quiet gap is recorded as an **Idle Interval**.
-
----
-
-## Installation & Build Guide
-
-### Prerequisites
-- **Rust 1.80+** (via `rustup`)
-- **libpcap development libraries** (Ubuntu: `sudo apt-get install -y libpcap-dev build-essential`)
+The paper's motivating use. A range records the traffic of an exercise and knows which host acted when;
+Rust-CICFlow turns those captures into CIC-compatible flow records in one step per phase.
 
 ```bash
-git clone https://github.com/your-repo/cicflowmeter-rust.git
-cd cicflowmeter-rust
-cargo build --release
+# 1. Store one capture directory per exercise phase (or split the capture by phase/attack step).
+#    exercise/benign/*.pcap   exercise/recon/*.pcap   exercise/exploit/*.pcap ...
+
+# 2. Extract each phase with its ground-truth label; files of a phase run in parallel.
+for phase in benign recon exploit exfiltration; do
+  target/release/cicflowmeter -r exercise/$phase -o dataset/$phase --label $phase --threads 8 -q
+done
+
+# 3. Optional: a legacy-form version, directly comparable with CIC-IDS2017 and its successors.
+target/release/cicflowmeter -r exercise/benign -o dataset-compat/benign --label benign --compat -q
 ```
 
----
+Each output CSV follows the CIC column order, with one record per TCP connection (both FINs, RST or the
+120 s timeout) and only finite, non-negative values. On the paper's laptop, one full working day of
+enterprise traffic (8.8-13.4 GB) took about 40 s per capture. The binary needs no JVM or Python
+environment for offline files.
 
-## CLI Command Reference & Usage Examples
+## Repository layout
 
-### Offline Single File Analysis
+| Path | Content |
+|---|---|
+| `src/` | the engine: reader and decoder (`reader/`, `packet/`), flow table, accumulators and teardown state machine (`flow/`), writers, CLI (`bin/main.rs`) |
+| `tests/` | integration tests (parser, teardown, timeouts, features, concurrency, PCAP round trip) |
+| `benches/` | `flow_bench` and `sharded_bench` (multi-core in-memory scaling, RQ3) |
+| `examples/` | API examples, the fuzzing harness (`fuzz_harness.rs`, RQ5) and the allocation probe (`alloc_probe.rs`) |
+| `evaluation/` | the evaluation harness: one entry point, `evaluate.py`, and four modules |
+| `experiment-results/` | the measured data of every research question ([README](experiment-results/README.md)) |
+| `assets/` | the figures shown in this README, drawn from `experiment-results/` |
+
+## Reproducing the experiments
+
+All results were measured on one laptop: ASUS ROG Zephyrus G14, AMD Ryzen 7 6800HS (8 cores / 16
+threads), 40 GB DDR5-4800, NVMe SSD, Windows 11 Pro 23H2, Python 3.11, Temurin JDK 11, Rust 1.98.
+The harness is cross-platform, but the paper's numbers come from Windows; absolute times on other
+hardware will differ, while the ratios between engines should be close.
+
+```mermaid
+flowchart LR
+    S["evaluate.py setup<br/>build engines,<br/>download + derive inputs"] --> R13["rq1-3<br/>throughput, memory,<br/>latency, scaling, hash"]
+    S --> R4["rq4<br/>fidelity to Java"]
+    S --> R5["rq5<br/>corrupted corpus<br/>+ fuzzing"]
+    S --> R6["rq6<br/>floods, scans,<br/>elephant flows"]
+    S --> IM["impl<br/>allocations,<br/>unsafe inventory"]
+    R13 --> FIG["figures<br/>tables + plots"]
+    R6 --> FIG
+    FIG --> OUT[("eval-out/")]
+    R4 --> OUT
+    R5 --> OUT
+    IM --> OUT
+```
+
+### Step 0: check the recorded results (seconds, no downloads)
+
+The measured data of the paper is in `experiment-results/`. To regenerate the tables and figures of
+the [Results](#results) section from it, without running any engine (output in `eval-out/`):
+
 ```bash
-./target/release/cicflowmeter -r capture.pcap -o ./output --format csv
+git clone https://github.com/dr-skaragiannis/Rust-CICFlow.git
+cd Rust-CICFlow
+python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r evaluation/requirements.txt
+python evaluation/evaluate.py figures --comparison experiment-results/rq1-rq2_cross-engine/comparison.json \
+       --dos experiment-results/rq6_state-exhaustion/results.jsonl
+python evaluation/evaluate.py rq5 --analyze --results experiment-results/rq5_malformed-input/corpus_measured_build/results.jsonl \
+       experiment-results/rq5_malformed-input/corpus_hardened_build/results.jsonl
+python evaluation/evaluate.py rq6 --summarize --plot --results experiment-results/rq6_state-exhaustion/results.jsonl
 ```
 
-### Multi-Threaded Batch Directory Processing
+### Step 1: prerequisites
+
+| Tool | Version used | Needed for |
+|---|---|---|
+| Rust toolchain (`rustup`, `cargo`) | 1.98 stable | Rust-CICFlow, benches, fuzzer |
+| Python | 3.11 | harness, Python `cicflowmeter` 0.2.0, NFStream 6.6.0 (`evaluation/requirements.txt`) |
+| JDK, Maven, `git` | Temurin 11 | Java CICFlowMeter v4.0 (cloned and built from source by `setup`) |
+| Wireshark `editcap` (optional) | any | 500k-packet prefixes (otherwise a slower `dpkt` fallback) |
+| Disk | tens of GB free | CIC-IDS2017 captures (22 GB), RQ6 attack captures (about 13 GB), engine output |
+| RAM | 40 GB on the laptop | RQ6 engines reach 14 GiB (NFStream); the Python engine is stopped at its time budget |
+
+Live capture (`-i`) is not used by any experiment; the default build is offline only.
+
+### Step 2: build the engines and fetch the inputs
+
 ```bash
-./target/release/cicflowmeter -r /path/to/pcaps/ -o ./dataset_out --threads 8
+python evaluation/evaluate.py setup          # all of the steps below, in order
+# or one step at a time:
+python evaluation/evaluate.py setup --build     # cargo build --release (Rust-CICFlow)
+python evaluation/evaluate.py setup --java      # clone and build Java CICFlowMeter at commit 98a5eba
+python evaluation/evaluate.py setup --download  # CIC-IDS2017 Friday + Wednesday captures (22 GB, SHA-256 checked)
+python evaluation/evaluate.py setup --inputs    # synthetic 50k trace and the 500k-packet prefixes
 ```
 
-### Live Interface Capture with BPF Filtering
-```bash
-sudo ./target/release/cicflowmeter -i eth0 -o ./live_out --bpf "tcp port 80 or 443" --format jsonl
-```
+The two small captures of the RQ1 workloads and the RQ5 seeds (`tests/data/sample_traffic.pcap`,
+`tests/data/real_traffic.pcap`) are part of the repository; see
+[`tests/data/README.md`](tests/data/README.md) for their origin and SHA-256 values.
 
-### CLI Options Summary
+### Step 3: run the research questions
 
-| Flag | Shorthand | Default | Description |
+Each research question is one subcommand; without flags it runs all of its steps. Outputs go to
+`eval-out/` (override with `RCF_OUT`; inputs with `RCF_DATA`). `rq1-3` skips runs already recorded,
+so it can be restarted after an interruption (`--fresh` starts over).
+`python evaluation/evaluate.py all` runs setup, every research question and the figures in sequence.
+
+| RQ | Command | What it runs | Time on the laptop |
 |---|---|---|---|
-| `--read <PATH>` | `-r` | None | Input PCAP/PCAPNG file or directory |
-| `--out-dir <DIR>` | `-o` | `./output` | Output directory for generated flow files |
-| `--interface <DEV>` | `-i` | None | Live network capture interface |
-| `--flow-timeout <US>` | `-f` | `120000000` | Flow expiration timeout in microseconds (120 s) |
-| `--activity-timeout <US>` | `-a` | `5000000` | Activity state timeout in microseconds (5 s) |
-| `--format <FMT>` | | `csv` | Export format: `csv`, `json`, `jsonl` |
-| `--threads <NUM>` | `-t` | CPU cores | Thread pool size for parallel directory parsing |
-| `--label <STR>` | | `NeedManualLabel` | Class label to append to flows |
-| `--min-packets <NUM>` | | `2` | Minimum packets required to emit flow |
-| `--bpf <FILTER>` | | None | BPF filter expression for live sniffing |
+| RQ1–RQ3 | `python evaluation/evaluate.py rq1-3` | four engines on seven workloads (by default 3/1/5 runs for small/prefix/full captures; the Python engine once per full capture), tables and figures; `--latency-profile` runs; `sharded_bench` 1–16 workers; three hash back-ends | about 2.5 h, dominated by Java on the full captures and the Python engine |
+| RQ4 | `python evaluation/evaluate.py rq4` | Java, Rust `--compat` and Rust default on the full captures; pairing, feature comparison, concordance by family, NMAE, flow population; `--published-csv DIR` counts non-finite rates in the official CSV files | about 30 min |
+| RQ5 | `python evaluation/evaluate.py rq5` | seeds and the 480-file corrupted corpus; all engines on every file; fuzzing (`cargo run --profile fuzz --example fuzz_harness`, 30 min file + 10 min frame); outcome analysis | about 3 h |
+| RQ6 | `python evaluation/evaluate.py rq6` | five attack captures (about 13 GB); all engines, three runs each (Python one); summary table and memory-over-time figure | about 3 h |
+| §4 | `python evaluation/evaluate.py impl` | counting-allocator probe and `unsafe` inventory | minutes |
+| figures | `python evaluation/evaluate.py figures` | tables and figures from recorded results | seconds |
 
----
+Useful variations:
 
-## Python & Machine Learning Integration (Pandas / Polars)
-
-```python
-from python.cicflowmeter import CICFlowMeter
-import polars as pl
-
-# 1. Extract flows using high-speed Rust engine
-meter = CICFlowMeter()
-df = meter.to_polars("traffic.pcap", output_dir="./output", label="BENIGN")
-
-# 2. Inspect extracted feature DataFrame
-print(f"Dataset Shape: {df.shape}")
-print(df.select([
-    "Flow ID", "Flow Duration", "Total Fwd Packet", 
-    "Total Bwd packets", "Flow Bytes/s", "Label"
-]).head(5))
-```
-
----
-
-## Rust Library Usage (API)
-
-```rust
-use cicflowmeter::engine::{EngineConfig, FlowEngine, OutputFormat};
-use std::path::Path;
-
-fn main() -> anyhow::Result<()> {
-    let config = EngineConfig {
-        bidirectional: true,
-        flow_timeout_us: 120_000_000,
-        activity_timeout_us: 5_000_000,
-        format: OutputFormat::Csv,
-        label: Some("BENIGN".to_string()),
-        ..Default::default()
-    };
-
-    let engine = FlowEngine::new(config);
-    let stats = engine.process_file(Path::new("traffic.pcap"), "output_Flow.csv")?;
-    println!("Processed {} packets into {} flows in {} ms", 
-        stats.total_packets, stats.total_flows, stats.elapsed_ms);
-    Ok(())
-}
-```
-
----
-
-## Dataset Generation (CIC-IDS2017 / 2018)
-
-> **Published dataset package (Zenodo).** The large-artifact corpus used in the
-> DEF CON 26 evaluation — the full 52.9 GB DEF CON 26 CTF pcapng (156.1 M
-> packets), its three 200k-packet byte-exact subsets, and the extracted
-> 84-feature flow CSVs (7,798,789 flows) — is packaged with Zenodo-ready
-> metadata, SHA-256 manifests, byte-split tooling (for the file above the
-> 50 GB limit), and a scripted REST uploader under [`zenodo/`](zenodo/):
-> - `zenodo/zenodo.json` — deposit-schema metadata (paste-ready)
-> - `zenodo/README.md` — files, local locations, licenses & attribution
-> - `zenodo/MANUAL_CHECKLIST.md` — browser-publish checklist
-> - `zenodo/zenodo_upload.py` — API uploader (resumable, streaming)
-> - `zenodo/zenodo_split.py` — 50 GB-cap partitioner for the full capture
-> - `zenodo/SHA256SUMS.txt` — SHA-256 of every archived artifact
->
-> DOI: *placeholder — update this line with the Zenodo DOI after publishing
-> (see `zenodo/MANUAL_CHECKLIST.md`).*
-
-To extract features matching the canonical Canadian Institute for Cybersecurity settings:
 ```bash
-./target/release/cicflowmeter \
-  -r /path/to/CIC-IDS2017/PCAPs/ \
-  -o /path/to/Output/ \
-  --flow-timeout 120000000 \
-  --activity-timeout 5000000 \
-  --threads 16
+python evaluation/evaluate.py rq1-3 --engines rust java --workloads friday wednesday --reps 5
+python evaluation/evaluate.py rq1-3 --only latency scaling hash
+python evaluation/evaluate.py rq5 --fuzz --file-seconds 1800 --frame-seconds 600 --threads 14
+python evaluation/evaluate.py rq6 --scenarios syn_burst --engines rust rust_cap java
 ```
 
----
+### Step 4: compare with the paper
 
-## Production Deployment (Systemd & Docker)
+Each command writes its tables (Markdown/CSV/LaTeX), JSON results and figures to `eval-out/`. Compare
+them with the recorded files of the same research question in `experiment-results/` (the folder names
+match the RQs) and with the tables in the [Results](#results) section below. Record counts and feature
+values do not depend on the machine; timings and peak memory do, so compare those as ratios between
+engines.
 
-### Systemd Unit File (`/etc/systemd/system/cicflowmeter.service`)
-```ini
-[Unit]
-Description=CICFlowMeter Live Flow Extraction Service
-After=network.target
+To compare against the build before hardening (RQ5 "measured build", RQ6 "before hardening"), build a
+second copy of the source with the hardening patch reverted and point `RCF_RUST_HEAD` to its binary:
 
-[Service]
-Type=simple
-ExecStart=/usr/local/bin/cicflowmeter -i eth0 -o /var/log/flows --format jsonl
-Restart=always
-AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
-
-[Install]
-WantedBy=multi-user.target
-```
-
-### Docker Container
 ```bash
-docker build -t cicflowmeter-rust .
-docker run --net=host -v $(pwd)/pcaps:/pcaps -v $(pwd)/out:/out cicflowmeter-rust -r /pcaps -o /out
+git worktree add ../rust-cicflow-measured HEAD
+cd ../rust-cicflow-measured
+git apply -R experiment-results/implementation/hardening.diff
+cargo build --release --no-default-features
+export RCF_RUST_HEAD="$PWD/target/release/cicflowmeter"   # Windows: set RCF_RUST_HEAD=...\cicflowmeter.exe
+cd -
 ```
 
----
+`rq5 --equivalence
+--compat-reference DIR` checks that the hardened revision reproduces the `--compat` output of an older
+build stored as `DIR/<capture>/<capture>.pcap_Flow.csv`, and that its default mode keeps the record
+population of `RCF_RUST_HEAD`.
+
+### Which revision produced which numbers
+
+RQ1–RQ4 were measured with an earlier build than this revision; three default-mode fixes made after
+those runs change default-mode record counts by about 0.4 % and leave `--compat` output unchanged. RQ5,
+RQ6 and the allocation measurements use this hardened revision (container validation, flow-table cap,
+expiry-queue compaction, export of open flows after a malformed record, monotone per-flow timestamps;
+see [`experiment-results/implementation/hardening.diff`](experiment-results/implementation/hardening.diff)).
+On both full CIC-IDS2017 captures the hardened revision reproduces the `--compat` output of the measured
+build byte for byte (753,238 and 868,519 records) and keeps the default-mode record population; only the
+502 and 744 records that contain out-of-order packets change
+([`equivalence_full_captures.txt`](experiment-results/rq5_malformed-input/equivalence_full_captures.txt)).
+
+### Methodology notes
+
+- Every engine runs through its own offline interface in a separate process; wall time and peak RSS of
+  the whole process tree are sampled (10 ms for RQ1–RQ2, 20 ms for RQ5, 50 ms for RQ6). Engine order is
+  rotated per repetition.
+- The Python engines run through `evaluate.py _driver`, which calls the package exactly as its own
+  command line does. On Windows the `cicflowmeter` CLI's BPF pre-filter needs an external `tcpdump`, so
+  it is dropped; `FlowSession` discards non-TCP/UDP packets itself, so the flow set is unchanged.
+- The fuzzer has no coverage feedback (libFuzzer/AFL need a Linux or MSVC toolchain); it is a mutation
+  fuzzer with structure-aware operators, built with overflow checks and unwinding panics.
+- Failed, crashed or budget-exceeded runs are recorded as such and never imputed.
+
+## Results
+
+Every number comes from a recorded run in [`experiment-results/`](experiment-results/); nothing is
+extrapolated. Engines: **Java CICFlowMeter** v4.0 (commit `98a5eba`, Temurin 11, `-Xms256m -Xmx4g
+-XX:+UseG1GC`), **Python `cicflowmeter`** 0.2.0, **NFStream** 6.6.0 (`statistical_analysis=True,
+n_meters=1`) and **Rust-CICFlow** (`--threads 1`), all single-threaded unless stated.
+
+### At a glance
+
+| | Java CICFlowMeter | Python cicflowmeter | NFStream | Rust-CICFlow |
+|---|---|---|---|---|
+| Throughput, full captures (pkt/s) | 28,996–45,075 | budget exceeded | 79,412–158,008 | **251,591–336,232** |
+| Peak memory, full captures | 1.3–1.6 GiB | > 4 GiB when stopped | 0.4–1.0 GiB | 0.6 GiB |
+| Records removed by the symmetric teardown | — | — | — | 23.9–30.2 % |
+| `--compat` identical feature values (matched records) | reference | — | — | 95.0 % / 91.7 % |
+| 480 corrupted captures: crashes / > 1 GiB / invalid output | 0 / 0 / 53 | 14 / 43 / 23 | 0 / 0 / 0 | **0 / 0 / 0** (hardened) |
+| 3 M-flow SYN burst, peak memory | out of memory | > 5 GiB when stopped | 13.7 GiB | 7.6 GiB; **1.6 GiB** with `--max-flows 500000` |
+
+### RQ1: Throughput
+
+<p align="center"><img src="assets/speedup_full_captures.svg" alt="Speed-up of Rust-CICFlow on the full captures" width="640"/></p>
+
+<details>
+<summary>Table: packets/s per engine and workload</summary>
+
+Small captures: median of three runs; prefixes: one run; full captures: median of five runs (six for
+Java and Rust-CICFlow). "—": the Python run exceeded its 15-minute budget.
+Source: `experiment-results/rq1-rq2_cross-engine/comparison.json`, `summary.csv`.
+
+| Workload | Packets | Java | Python | NFStream | Rust-CICFlow |
+|---|---:|---:|---:|---:|---:|
+| CIC sample | 43 | 30 | 11 | 27 | 1,051 |
+| Real mixed (Linux cooked v2) | 402 | 272 | 101 | 267 | 9,393 |
+| Synthetic 50k | 50,000 | 25,895 | 1,030 | 29,301 | 316,656 |
+| Friday (500k prefix) | 500,000 | 68,942 | 1,196 | 94,951 | 368,677 |
+| Wednesday (500k prefix) | 500,000 | 91,851 | 1,275 | 136,863 | 401,445 |
+| Friday (full, 8.84 GB) | 9,997,874 | 28,996 | — | 79,412 | 251,591 |
+| Wednesday (full, 13.42 GB) | 13,788,878 | 45,075 | — | 158,008 | 336,232 |
+
+Rust-CICFlow is 8.7× (Friday) and 7.5× (Wednesday) faster than Java and 3.2× and 2.1× faster than
+NFStream on the full captures (median times 39.7 s / 41.0 s against 344.8 s / 305.9 s for Java).
+
+</details>
+
+### RQ2: Memory and per-packet latency
+
+<p align="center"><img src="assets/memory_comparison.svg" alt="Peak resident memory per engine and workload" width="780"/></p>
+
+<details>
+<summary>Tables: peak RSS and per-packet latency</summary>
+
+Peak RSS (MiB). Python full-capture runs were stopped at the 15-minute budget at 4,176 and 4,340 MiB.
+Source: `experiment-results/rq1-rq2_cross-engine/summary.csv`.
+
+| Workload | Java | Python | NFStream | Rust-CICFlow |
+|---|---:|---:|---:|---:|
+| CIC sample | 126 | 152 | 178 | 7 |
+| Real mixed | 130 | 157 | 178 | 8 |
+| Synthetic 50k | 288 | 440 | 182 | 18 |
+| Friday (prefix) | 483 | 2,162 | 221 | 38 |
+| Wednesday (prefix) | 475 | 3,832 | 186 | 20 |
+| Friday (full) | 1,367 | — | 991 | 602 |
+| Wednesday (full) | 1,647 | — | 370 | 625 |
+
+Per-packet latency of Rust-CICFlow (µs; maximum in ms), mean of three `--latency-profile` runs;
+percentiles are histogram bucket upper bounds.
+Source: `experiment-results/rq2-rq3_latency-scaling-hash/throughput.json`.
+
+| Capture | p50 | p90 | p99 | p99.9 | Max (ms) |
+|---|---:|---:|---:|---:|---:|
+| Friday | 2.0 | 3.0 | 19.7 | 32.7 | 94.1 |
+| Wednesday | 2.0 | 3.0 | 19.3 | 31.3 | 103.8 |
+
+</details>
+
+### RQ3: Multi-core scaling and hash back-ends
+
+<p align="center"><img src="assets/multicore_scaling.svg" alt="Sharded flow-table scaling, 1 to 16 workers" width="640"/></p>
+
+Sharded in-memory throughput on 2,000,000 synthetic packets (mean of five runs).
+Source: `experiment-results/rq2-rq3_latency-scaling-hash/scaling.json`.
+
+| Workers | Mpps | Speed-up | Efficiency |
+|---:|---:|---:|---:|
+| 1 | 0.386 | 1.0× | 1.00 |
+| 2 | 0.703 | 1.8× | 0.91 |
+| 4 | 1.213 | 3.1× | 0.79 |
+| 8 | 2.078 | 5.4× | 0.67 |
+| 16 | 2.970 | 7.7× | 0.48 |
+
+Hash back-ends end to end on the synthetic trace (three runs): AHash 288,213, SipHash 287,328,
+FxHash 314,452 packets/s, with identical features (`hash_ablation.json`).
+
+### RQ4: Fidelity to Java CICFlowMeter
+
+<p align="center">
+  <img src="assets/teardown_records.svg" alt="Flow records under the two teardown rules" width="640"/>
+  <br/>
+  <img src="assets/feature_concordance.png" alt="Java vs Rust-CICFlow --compat agreement per feature family" width="780"/>
+</p>
+
+Java vs Rust-CICFlow `--compat`, records paired on the canonical five-tuple and start time (unique
+keys only). Source: `experiment-results/rq4_fidelity/concordance_summary.json`, `parity_nmae.csv`.
+
+| Capture | Java flows | Rust flows | Matched | Matched (% of Java) | Exact (of 76) | Concordant (r > 0.999) | Identical values | Mean r | Median NMAE |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Friday | 695,256 | 753,238 | 595,683 | 85.7 % | 6 | 38 | 95.0 % | 0.971 | 0.49 % |
+| Wednesday | 777,036 | 868,519 | 427,236 | 55.0 % | 6 | 27 | 91.7 % | 0.949 | 0.90 % |
+
+The same engine writes 753,238 / 868,519 records with the single-FIN rule (`--compat`) and 573,290 /
+606,299 with the symmetric rule (default): the symmetric rule removes 23.9 % and 30.2 % of the
+records. The published CIC-IDS2017 `MachineLearningCSV` files contain 2,867 records with an infinite
+Flow Packets/s (1,358 of them also with an undefined Flow Bytes/s).
+
+### RQ5: Malformed input
+
+Fuzzing (in-process mutation fuzzer, 14 threads). Source: `experiment-results/rq5_malformed-input/fuzz_*.txt`.
+
+| Build | Mode | Duration | Executions | Distinct findings |
+|---|---|---:|---:|---:|
+| measured | file | 10 min | 5,435,189 | 6 (1 abort, 1 unbounded allocation, 4 timestamp overflows) |
+| measured | frame | 10 min | 975,747,270 | 0 |
+| hardened | file | 30 min | 19,582,880 | 0 |
+| hardened | frame | 10 min | 1,139,768,208 | 0 |
+
+<p align="center"><img src="assets/malformed_input_outcomes.svg" alt="Outcomes on 480 corrupted captures" width="780"/></p>
+
+480 corrupted captures (60 per defect class); no engine hung.
+Source: `experiment-results/rq5_malformed-input/robustness_summary.md`.
+
+| Engine | Completed | Rejected | Unsupported | Crash | > 1 GiB (max) | Invalid output |
+|---|---:|---:|---:|---:|---:|---:|
+| Java CICFlowMeter | 385 | 35 | 60 (no PCAPNG) | 0 | 0 | 53 |
+| Python `cicflowmeter` | 438 | 28 | 0 | 14 | 43 (2.2 GiB) | 23 |
+| NFStream | 442 | 38 | 0 | 0 | 0 | 0 |
+| Rust-CICFlow, measured build | 374 | 106 | 0 | 0 | 9 (4.0 GiB) | 48 |
+| Rust-CICFlow, hardened | 462 | 18 | 0 | 0 | 0 | 0 |
+
+### RQ6: State exhaustion
+
+<p align="center"><img src="assets/dos_memory.png" alt="Resident memory over time under the sustained SYN flood" width="560"/></p>
+
+Peak RSS and wall time (median of three runs; Python one run with a 15-minute budget). OOM: the Java
+engine stopped with `OutOfMemoryError` at its 4 GiB heap and wrote no records.
+Source: `experiment-results/rq6_state-exhaustion/dos_summary.md`, `results.jsonl`.
+
+| Workload (packets) | Java | Python | NFStream | Rust (before hardening) | Rust (hardened) | Rust (`--max-flows 500000`) |
+|---|---|---|---|---|---|---|
+| SYN burst (3.0 M) | OOM (4.3 GiB, 32 s) | stopped, 5.2 GiB | 13.7 GiB, 257 s | 7.6 GiB, 20 s | 7.6 GiB, 26 s | **1.6 GiB, 14 s** |
+| SYN sustained (3.0 M) | OOM (4.3 GiB, 35 s) | stopped, 5.2 GiB | 3.0 GiB, 247 s | 2.6 GiB, 13 s | 2.7 GiB, 13 s | **1.6 GiB, 13 s** |
+| Port scan (2.0 M) | 0.24 GiB, 270 s | stopped, 4.1 GiB | 4.8 GiB, 101 s | 92 MiB, 15 s | **16 MiB, 16 s** | **16 MiB, 16 s** |
+| Elephant and mice (6.0 M) | OOM (4.3 GiB, 77 s) | stopped, 13.3 GiB | 4.6 GiB, 190 s | 4.0 GiB, 56 s | 4.0 GiB, 61 s | **2.0 GiB, 58 s** |
+| Elephant (5.0 M) | 1.9 GiB, 41 s | stopped at 746 s, 23.2 GiB | 178 MiB, 20 s | 16 MiB, 9 s | **16 MiB, 10 s** | **16 MiB, 9 s** |
+
+The Python elephant run was stopped by hand at 746 s, at 23.2 GiB, to protect the host.
+
+### Implementation measurements (paper Section 4)
+
+Source: `experiment-results/implementation/alloc_probe/*.txt`, `implementation/unsafe_audit.md`.
+
+| Measurement | Value |
+|---|---|
+| Heap allocations per packet | 13 (short-lived; not zero-copy) |
+| Bytes allocated per packet | 547–1,662 (depends on frame size) |
+| Live heap per active flow (3 M half-open flows) | 1.65 kB, including hash table and expiry queue |
+| Live heap over one flow of 3,000,000 packets | constant 5.4 kB |
+| `unsafe` in the crate | 0 lines (`#![forbid(unsafe_code)]`) |
+| `unsafe` in the 72 dependency crates of the offline build | 20,354 lines (83 % OS bindings: `windows-sys`, `libc`); 22 crates have none |
+| `unsafe` in the optional live-capture binding (`pcap`) | 112 lines |
 
 ## License
 
-Dual-licensed under either:
-- [MIT License](LICENSE)
-- [Apache License 2.0](LICENSE)
+MIT (see `LICENSE`).

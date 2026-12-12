@@ -1,0 +1,23 @@
+== friday_full
+records old=573290 new=575699 diff=2409
+active mean > 0: old=125223 (21.8%) new=399751 (69.4%)
+matched by (Flow ID, Timestamp): 574332; with >=2 bwd pkts: 331733; Bwd Init Win changed: 187662 (32.7%)
+== wednesday_full
+records old=606299 new=609012 diff=2713
+active mean > 0: old=94748 (15.6%) new=550345 (90.4%)
+matched by (Flow ID, Timestamp): 607568; with >=2 bwd pkts: 433631; Bwd Init Win changed: 287210 (47.3%)
+== friday_prefix
+records old=8824 new=8899 diff=75
+active mean > 0: old=2109 (23.9%) new=8757 (98.4%)
+matched by (Flow ID, Timestamp): 8843; with >=2 bwd pkts: 6745; Bwd Init Win changed: 2414 (27.3%)
+== wednesday_prefix
+records old=1589 new=1607 diff=18
+active mean > 0: old=278 (17.5%) new=1578 (98.2%)
+matched by (Flow ID, Timestamp): 1593; with >=2 bwd pkts: 1184; Bwd Init Win changed: 336 (21.1%)
+== python parity (real_mixed)
+old matched 15 {'CONCORDANT': 39, 'DISCREPANCY': 23, 'EXACT': 14}
+new matched 15 {'CONCORDANT': 36, 'DISCREPANCY': 27, 'EXACT': 13}
+  Bwd Init Win Bytes: EXACT -> DISCREPANCY max_diff 0 -> 6.51e+04 r=0.516
+  Active Mean: CONCORDANT -> DISCREPANCY max_diff 6.512e+04 -> 7.114e+05 r=0.842
+  Active Max: CONCORDANT -> DISCREPANCY max_diff 1.301e+05 -> 6.333e+05 r=0.901
+  Active Min: CONCORDANT -> DISCREPANCY max_diff 2009 -> 7.61e+05 r=0.766

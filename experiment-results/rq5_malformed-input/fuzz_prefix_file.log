@@ -1,0 +1,10 @@
+mode=file seeds=11 frames=640 threads=14 seconds=600
+[   60s] execs=589056 findings=21871 signatures=6
+[  120s] execs=1138176 findings=42138 signatures=6
+[  181s] execs=1704704 findings=62856 signatures=6
+[  241s] execs=2264320 findings=83621 signatures=6
+[  301s] execs=2800896 findings=103645 signatures=6
+[  361s] execs=3326208 findings=122980 signatures=6
+[  421s] execs=3795456 findings=140466 signatures=6
+[  481s] execs=4353024 findings=160967 signatures=6
+[  541s] execs=4888064 findings=180755 signatures=6

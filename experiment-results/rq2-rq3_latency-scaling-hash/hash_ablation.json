@@ -1,0 +1,32 @@
+{
+  "capture": "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\tests\\data\\benchmark_50k.pcap",
+  "backends": {
+    "ahash": {
+      "elapsed_s": {
+        "mean": 0.17354380000081923,
+        "std": 0.0039816523543078075
+      },
+      "throughput_pps": 288213.16175832035,
+      "csv_sha256": "35cd2012f212ffbcec3b23c37db400f984ad286f8f8ef8ffdf860bce80fca0fe",
+      "flows": 500
+    },
+    "siphash": {
+      "elapsed_s": {
+        "mean": 0.17617146666695285,
+        "std": 0.024545017494172185
+      },
+      "throughput_pps": 287328.49973640614,
+      "csv_sha256": "5bbdd633ee70fe6a8ab785d8a22eac00b31958997e5ba1a36c4e43d5ea920810",
+      "flows": 500
+    },
+    "fxhash": {
+      "elapsed_s": {
+        "mean": 0.15949049999956819,
+        "std": 0.01060389069939931
+      },
+      "throughput_pps": 314451.7560995776,
+      "csv_sha256": "de17bc2085e8885d7c8c394745962fa669be3a5533f22efef956df0b29a7afb0",
+      "flows": 500
+    }
+  }
+}

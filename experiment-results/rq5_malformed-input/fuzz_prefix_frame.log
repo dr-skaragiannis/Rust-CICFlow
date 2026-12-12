@@ -1,0 +1,10 @@
+mode=frame seeds=11 frames=640 threads=14 seconds=600
+[   60s] execs=104647680 findings=0 signatures=0
+[  120s] execs=201474816 findings=0 signatures=0
+[  180s] execs=287529216 findings=0 signatures=0
+[  240s] execs=377240832 findings=0 signatures=0
+[  300s] execs=476330496 findings=0 signatures=0
+[  361s] execs=577936640 findings=0 signatures=0
+[  421s] execs=669285376 findings=0 signatures=0
+[  481s] execs=771295744 findings=0 signatures=0
+[  541s] execs=873845248 findings=0 signatures=0

@@ -1,0 +1,775 @@
+{
+  "meta": {
+    "host": "Local_Computer",
+    "timestamp": "2026-09-23 02:38:37",
+    "platform": "Windows 10",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "python": "3.11.9",
+    "rust_version": "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+    "scapy_version": "2.6.1",
+    "cicflowmeter_version": "0.2.0",
+    "pandas_version": "3.0.2",
+    "numpy_version": "1.26.4",
+    "args": {
+      "data_dir": "C:\\Users\\BLOODR~1\\AppData\\Local\\Temp\\opencode\\defcon26\\subsets",
+      "output_root": "C:\\Users\\bloodraven\\Desktop\\02_Projects\\00. My Projects\\OpenCode\\Rust-CICFlow\\experiments",
+      "reps": 2,
+      "threads": 1,
+      "flow_timeout": 120000000,
+      "activity_timeout": 5000000,
+      "min_packets": 2,
+      "label": "NeedManualLabel",
+      "python_driver": "pcmeter_driver_aligned.py",
+      "rust_bin": null,
+      "rust_compat": false,
+      "skip_build": true,
+      "rebuild": false,
+      "datasets": "defcon26_head.pcapng"
+    }
+  },
+  "datasets": {
+    "defcon26_head.pcapng": {
+      "file": "C:\\Users\\bloodraven\\AppData\\Local\\Temp\\opencode\\defcon26\\subsets\\defcon26_head.pcapng",
+      "bytes": 26965908,
+      "packets": 200000,
+      "status": "ok",
+      "error": null,
+      "rust": {
+        "reps": [
+          {
+            "elapsed_s": 1.0179896000190638,
+            "peak_rss_mb": 96.6640625,
+            "flows": 38818
+          },
+          {
+            "elapsed_s": 1.3457816000154708,
+            "peak_rss_mb": 98.19921875,
+            "flows": 38818
+          }
+        ],
+        "flows_mean": 38818.0,
+        "packets_mean": 200000.0
+      },
+      "python": {
+        "reps": [
+          {
+            "elapsed_s": 158.9267545999901,
+            "peak_rss_mb": 224.8203125,
+            "flows": 77135
+          },
+          {
+            "elapsed_s": 153.13738200001535,
+            "peak_rss_mb": 224.7890625,
+            "flows": 77135
+          }
+        ],
+        "flows_mean": 77135.0,
+        "packets_mean": 200000.0
+      },
+      "parity": {
+        "rust_flows": 38818,
+        "python_flows": 38567,
+        "ethertype_protocol_rows": 0,
+        "matched": 38038,
+        "rust_only": 0,
+        "python_only": 1,
+        "features_checked": 76,
+        "features_exact": 3,
+        "features_concordant": 16,
+        "features_discrepancy": 57,
+        "overall_mae": 10365.985541330703,
+        "overall_pearson": 0.8374603065039368,
+        "features": [
+          {
+            "feature": "Flow Duration",
+            "group": "Flow Duration & Counts",
+            "mae": 3348.348309585152,
+            "max_diff": 33625749.0,
+            "pearson": 0.9973095164076716,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Total Fwd Packet",
+            "group": "Flow Duration & Counts",
+            "mae": 0.07416267942583732,
+            "max_diff": 10.0,
+            "pearson": 0.9985128172614939,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Total Bwd packets",
+            "group": "Flow Duration & Counts",
+            "mae": 0.011225616488774383,
+            "max_diff": 15.0,
+            "pearson": 0.993902462187828,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Total Length of Fwd Packet",
+            "group": "Payload Length Statistics",
+            "mae": 336.93464430306534,
+            "max_diff": 10898.0,
+            "pearson": 0.9985058786791294,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Total Length of Bwd Packet",
+            "group": "Payload Length Statistics",
+            "mae": 11.897576108102424,
+            "max_diff": 12922.0,
+            "pearson": 0.9604089646187024,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Packet Length Max",
+            "group": "Payload Length Statistics",
+            "mae": 73.0638046164362,
+            "max_diff": 919.0,
+            "pearson": 0.9988472700230145,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Packet Length Min",
+            "group": "Payload Length Statistics",
+            "mae": 64.25642778274357,
+            "max_diff": 1303.0,
+            "pearson": -0.01720377396450324,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Packet Length Mean",
+            "group": "Payload Length Statistics",
+            "mae": 67.35030540549201,
+            "max_diff": 1204.0,
+            "pearson": 0.9596861519073309,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Packet Length Std",
+            "group": "Payload Length Statistics",
+            "mae": 3.886613403579198,
+            "max_diff": 175.87140188217072,
+            "pearson": 0.9982075035618313,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Packet Length Max",
+            "group": "Payload Length Statistics",
+            "mae": 1.5818655029181345,
+            "max_diff": 1699.0,
+            "pearson": 0.996936842771903,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Packet Length Min",
+            "group": "Payload Length Statistics",
+            "mae": 1.4516536095483463,
+            "max_diff": 74.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Packet Length Mean",
+            "group": "Payload Length Statistics",
+            "mae": 1.324987248640127,
+            "max_diff": 861.4666666666667,
+            "pearson": 0.9753458391407017,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Packet Length Std",
+            "group": "Payload Length Statistics",
+            "mae": 0.9096802078270072,
+            "max_diff": 658.7105450971786,
+            "pearson": 0.9949157215683976,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Flow Bytes/s",
+            "group": "Throughput & Rates",
+            "mae": 97609.51137173091,
+            "max_diff": 283628.7799791449,
+            "pearson": -0.03425224398502198,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Flow Packets/s",
+            "group": "Throughput & Rates",
+            "mae": 5.339164950136145,
+            "max_diff": 679.4528931713475,
+            "pearson": 0.999607928667758,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Flow IAT Mean",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 4488.7462969644275,
+            "max_diff": 20335201.55555556,
+            "pearson": 0.9038883011701172,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Flow IAT Std",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 8176.949281931097,
+            "max_diff": 9662330.772966694,
+            "pearson": 0.9919012689513391,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Flow IAT Max",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 944.8497292181503,
+            "max_diff": 33614470.0,
+            "pearson": 0.9950807420940186,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Flow IAT Min",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 711.8775697986224,
+            "max_diff": 10495855.0,
+            "pearson": 0.13838029410926275,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd IAT Total",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 12167.340580472159,
+            "max_diff": 75324400.0,
+            "pearson": 0.9736583054756137,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd IAT Mean",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 6877.002100252299,
+            "max_diff": 25108133.333333336,
+            "pearson": 0.9362220366467116,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd IAT Std",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 16422.603958141506,
+            "max_diff": 16429378.599825555,
+            "pearson": 0.9780329493374719,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd IAT Max",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 6586.7192807192805,
+            "max_diff": 42773076.0,
+            "pearson": 0.9743904866064761,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd IAT Min",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 1114.9093275145906,
+            "max_diff": 10495457.0,
+            "pearson": 0.27462063862040287,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd IAT Total",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 24043.649219201852,
+            "max_diff": 88622696.0,
+            "pearson": 0.9159109630098189,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd IAT Mean",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 26595.24721607104,
+            "max_diff": 20216684.0,
+            "pearson": 0.8662277744023814,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd IAT Std",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 23561.382673163258,
+            "max_diff": 17784577.5,
+            "pearson": 0.8133439513222316,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd IAT Max",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 14148.157815868342,
+            "max_diff": 43007844.0,
+            "pearson": 0.9471101770152422,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd IAT Min",
+            "group": "Inter-Arrival Times (IAT)",
+            "mae": 33594.95249487355,
+            "max_diff": 20220146.0,
+            "pearson": 0.3623274714999635,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd PSH Flags",
+            "group": "TCP Flags",
+            "mae": 0.363057994636942,
+            "max_diff": 86.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd PSH Flags",
+            "group": "TCP Flags",
+            "mae": 0.047583994952416005,
+            "max_diff": 13.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd URG Flags",
+            "group": "TCP Flags",
+            "mae": 0.0,
+            "max_diff": 0.0,
+            "pearson": 1.0,
+            "status": "EXACT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd URG Flags",
+            "group": "TCP Flags",
+            "mae": 0.0,
+            "max_diff": 0.0,
+            "pearson": 1.0,
+            "status": "EXACT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Header Length",
+            "group": "Payload Length Statistics",
+            "mae": 63.93006993006993,
+            "max_diff": 1988.0,
+            "pearson": 0.9967772763335763,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Header Length",
+            "group": "Payload Length Statistics",
+            "mae": 1.6311057363688943,
+            "max_diff": 804.0,
+            "pearson": 0.9826473091275645,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Packets/s",
+            "group": "Flow Duration & Counts",
+            "mae": 5.336292162717433,
+            "max_diff": 679.4528931713475,
+            "pearson": 0.999608361636763,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Packets/s",
+            "group": "Flow Duration & Counts",
+            "mae": 0.008001357340455963,
+            "max_diff": 142.421951248391,
+            "pearson": 0.9928412161249864,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Packet Length Min",
+            "group": "Payload Length Statistics",
+            "mae": 64.2457016667543,
+            "max_diff": 1303.0,
+            "pearson": -0.017173835389720764,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Packet Length Max",
+            "group": "Payload Length Statistics",
+            "mae": 72.95057574004943,
+            "max_diff": 891.0,
+            "pearson": 0.9997337028808203,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Packet Length Mean",
+            "group": "Payload Length Statistics",
+            "mae": 67.2139089141648,
+            "max_diff": 644.6842105263158,
+            "pearson": 0.9884654179349452,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Packet Length Std",
+            "group": "Payload Length Statistics",
+            "mae": 4.219728169056544,
+            "max_diff": 657.0234356656165,
+            "pearson": 0.9956501805522237,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Packet Length Variance",
+            "group": "Payload Length Statistics",
+            "mae": 378.67965997510856,
+            "max_diff": 431679.7950138504,
+            "pearson": 0.993583849444828,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "FIN Flag Count",
+            "group": "TCP Flags",
+            "mae": 0.0016562384983437614,
+            "max_diff": 3.0,
+            "pearson": 0.9896171060845835,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "SYN Flag Count",
+            "group": "TCP Flags",
+            "mae": 0.000262894999737105,
+            "max_diff": 3.0,
+            "pearson": 0.9939466262455352,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "RST Flag Count",
+            "group": "TCP Flags",
+            "mae": 0.06488248593511751,
+            "max_diff": 10.0,
+            "pearson": 0.8984568195459955,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "PSH Flag Count",
+            "group": "TCP Flags",
+            "mae": 0.000578368999421631,
+            "max_diff": 6.0,
+            "pearson": 0.9998821819252376,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "ACK Flag Count",
+            "group": "TCP Flags",
+            "mae": 0.02047952047952048,
+            "max_diff": 14.0,
+            "pearson": 0.999413964820833,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "URG Flag Count",
+            "group": "TCP Flags",
+            "mae": 0.0,
+            "max_diff": 0.0,
+            "pearson": 1.0,
+            "status": "EXACT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "CWR Flag Count",
+            "group": "TCP Flags",
+            "mae": 0.0030758714969241286,
+            "max_diff": 3.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "ECE Flag Count",
+            "group": "TCP Flags",
+            "mae": 5.2578999947421e-05,
+            "max_diff": 2.0,
+            "pearson": 0.9963673408888409,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Down/Up Ratio",
+            "group": "TCP Flags",
+            "mae": 0.0027604885883263687,
+            "max_diff": 3.75,
+            "pearson": 0.9621200669209069,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Average Packet Size",
+            "group": "Payload Length Statistics",
+            "mae": 67.2139089141648,
+            "max_diff": 644.6842105263158,
+            "pearson": 0.988465417934945,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Segment Size Avg",
+            "group": "Throughput & Rates",
+            "mae": 67.35030540549201,
+            "max_diff": 1204.0,
+            "pearson": 0.9596861519073309,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Segment Size Avg",
+            "group": "Throughput & Rates",
+            "mae": 1.3249872486401273,
+            "max_diff": 861.4666666666667,
+            "pearson": 0.9753458391407017,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Bytes/Bulk Avg",
+            "group": "TCP Window & Bulk",
+            "mae": 87.70312143996354,
+            "max_diff": 31751.0,
+            "pearson": 0.8929933411447162,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Packet/Bulk Avg",
+            "group": "TCP Window & Bulk",
+            "mae": 0.11805738121527594,
+            "max_diff": 63.0,
+            "pearson": 0.846600339795438,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Bulk Rate Avg",
+            "group": "TCP Window & Bulk",
+            "mae": 112.25218060621899,
+            "max_diff": 1369318.0,
+            "pearson": 0.03033442820852645,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Bytes/Bulk Avg",
+            "group": "TCP Window & Bulk",
+            "mae": 4.665518691834481,
+            "max_diff": 8029.0,
+            "pearson": 0.34224973176856727,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Packet/Bulk Avg",
+            "group": "TCP Window & Bulk",
+            "mae": 0.012855565487144435,
+            "max_diff": 11.0,
+            "pearson": 0.2901814936815807,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Bulk Rate Avg",
+            "group": "TCP Window & Bulk",
+            "mae": 2.8186431489266845,
+            "max_diff": 11637.183003974696,
+            "pearson": 0.3569807045459488,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Subflow Fwd Packets",
+            "group": "Subflow Metrics",
+            "mae": 4.868052999631947,
+            "max_diff": 145.0,
+            "pearson": 0.7506677319924793,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Subflow Fwd Bytes",
+            "group": "Subflow Metrics",
+            "mae": 456.56461959093537,
+            "max_diff": 47927.0,
+            "pearson": 0.90327100209039,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Subflow Bwd Packets",
+            "group": "Subflow Metrics",
+            "mae": 0.09059361690940639,
+            "max_diff": 41.0,
+            "pearson": 0.8028855301232156,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Subflow Bwd Bytes",
+            "group": "Subflow Metrics",
+            "mae": 27.99150849150849,
+            "max_diff": 12922.0,
+            "pearson": 0.7998040052835469,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "FWD Init Win Bytes",
+            "group": "TCP Window & Bulk",
+            "mae": 6.7990430622009566,
+            "max_diff": 65308.0,
+            "pearson": 0.9860041130006264,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Bwd Init Win Bytes",
+            "group": "TCP Window & Bulk",
+            "mae": 0.18618223881381776,
+            "max_diff": 3876.0,
+            "pearson": 0.9991505273532919,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Act Data Pkts",
+            "group": "Throughput & Rates",
+            "mae": 0.0003417634996582365,
+            "max_diff": 2.0,
+            "pearson": 0.9999717427602521,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Fwd Seg Size Min",
+            "group": "Throughput & Rates",
+            "mae": 10.207792207792208,
+            "max_diff": 20.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Active Mean",
+            "group": "Active/Idle Windows",
+            "mae": 32426.420496170493,
+            "max_diff": 21775189.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Active Std",
+            "group": "Active/Idle Windows",
+            "mae": 1589.5602232715264,
+            "max_diff": 8845469.547759717,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Active Max",
+            "group": "Active/Idle Windows",
+            "mae": 33594.533782007464,
+            "max_diff": 21775189.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Active Min",
+            "group": "Active/Idle Windows",
+            "mae": 31299.483043272518,
+            "max_diff": 21775189.0,
+            "pearson": 1.0,
+            "status": "CONCORDANT",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Idle Mean",
+            "group": "Active/Idle Windows",
+            "mae": 132075.26361577018,
+            "max_diff": 49978353.0,
+            "pearson": 0.40117032166078026,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Idle Std",
+            "group": "Active/Idle Windows",
+            "mae": 9872.085493136945,
+            "max_diff": 20596898.18361175,
+            "pearson": 0.8762314924051526,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Idle Max",
+            "group": "Active/Idle Windows",
+            "mae": 139188.88082969663,
+            "max_diff": 49978353.0,
+            "pearson": 0.5432370124866597,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          },
+          {
+            "feature": "Idle Min",
+            "group": "Active/Idle Windows",
+            "mae": 125299.45717440454,
+            "max_diff": 49978353.0,
+            "pearson": 0.23798854282984855,
+            "status": "DISCREPANCY",
+            "n_flows": 38038
+          }
+        ]
+      },
+      "flows_rust": 38818,
+      "flows_python": 77135,
+      "notes": []
+    }
+  }
+}

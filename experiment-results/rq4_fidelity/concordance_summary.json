@@ -1,0 +1,28 @@
+{
+  "friday": {
+    "java_flows": 695256,
+    "rust_flows": 753238,
+    "matched_flows": 595683,
+    "java_unmatched": 99573,
+    "rust_unmatched": 157555,
+    "features_exact": 6,
+    "features_concordant": 38,
+    "features_discrepancy": 32,
+    "exact_cell_rate": 0.9503,
+    "mean_r": 0.9706,
+    "mean_mae": 31426.4
+  },
+  "wednesday": {
+    "java_flows": 777036,
+    "rust_flows": 868519,
+    "matched_flows": 427236,
+    "java_unmatched": 349800,
+    "rust_unmatched": 441283,
+    "features_exact": 6,
+    "features_concordant": 27,
+    "features_discrepancy": 43,
+    "exact_cell_rate": 0.9168,
+    "mean_r": 0.9491,
+    "mean_mae": 73425.7
+  }
+}

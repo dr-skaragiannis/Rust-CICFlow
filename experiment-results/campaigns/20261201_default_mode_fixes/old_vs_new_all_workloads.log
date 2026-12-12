@@ -1,0 +1,47 @@
+f2b35aeb476f1be921806ded7eecc6dce9c5855f8f8e9863d41a9ec4de53220f *target/release/cicflowmeter.exe
+408208512e651eb088512d097f3a7b495df4a522a8bec58909f15900f98a6429 *target/verify/release/cicflowmeter.exe
+cic_sample default old rc=0 rows=11 elapsed_ms=27 sha=19f298b9a08d
+cic_sample default new rc=0 rows=11 elapsed_ms=3 sha=078a3188e334
+  cic_sample default DIFFERS
+cic_sample compat old rc=0 rows=11 elapsed_ms=3 sha=019113fb0b45
+cic_sample compat new rc=0 rows=11 elapsed_ms=4 sha=019113fb0b45
+  cic_sample compat SAME
+real_mixed default old rc=0 rows=18 elapsed_ms=34 sha=9d9bbfbcba60
+real_mixed default new rc=0 rows=18 elapsed_ms=9 sha=36deea4cd96e
+  real_mixed default DIFFERS
+real_mixed compat old rc=0 rows=26 elapsed_ms=9 sha=d4fd792bf845
+real_mixed compat new rc=0 rows=26 elapsed_ms=7 sha=d4fd792bf845
+  real_mixed compat SAME
+synthetic_50k default old rc=0 rows=500 elapsed_ms=767 sha=b6536d801996
+synthetic_50k default new rc=0 rows=500 elapsed_ms=446 sha=56ae431bbe81
+  synthetic_50k default DIFFERS
+synthetic_50k compat old rc=0 rows=500 elapsed_ms=396 sha=7383eda5494e
+synthetic_50k compat new rc=0 rows=500 elapsed_ms=401 sha=7383eda5494e
+  synthetic_50k compat SAME
+friday_prefix default old rc=0 rows=8824 elapsed_ms=4939 sha=d76434e2dc00
+friday_prefix default new rc=0 rows=8899 elapsed_ms=7128 sha=1fe998b89933
+  friday_prefix default DIFFERS
+friday_prefix compat old rc=0 rows=10816 elapsed_ms=6608 sha=b7e6fe556c99
+friday_prefix compat new rc=0 rows=10816 elapsed_ms=5199 sha=b7e6fe556c99
+  friday_prefix compat SAME
+wednesday_prefix default old rc=0 rows=1589 elapsed_ms=5714 sha=1fd5ef8e6170
+wednesday_prefix default new rc=0 rows=1607 elapsed_ms=6396 sha=fd9da1574ec9
+  wednesday_prefix default DIFFERS
+wednesday_prefix compat old rc=0 rows=1767 elapsed_ms=8084 sha=afd4cac76ac9
+wednesday_prefix compat new rc=0 rows=1767 elapsed_ms=4805 sha=afd4cac76ac9
+  wednesday_prefix compat SAME
+friday_full default old rc=0 rows=573290 elapsed_ms=146504 sha=12dcddb882b9
+friday_full default new rc=0 rows=575699 elapsed_ms=131073 sha=4a5a816c9113
+  friday_full default DIFFERS
+friday_full compat old rc=0 rows=753238 elapsed_ms=134999 sha=d9db31602cc4
+friday_full compat new rc=0 rows=753238 elapsed_ms=117484 sha=d9db31602cc4
+  friday_full compat SAME
+wednesday_full default old rc=0 rows=606299 elapsed_ms=156919 sha=c6b20d5a4088
+wednesday_full default new rc=0 rows=609012 elapsed_ms=143159 sha=342fd112c581
+  wednesday_full default DIFFERS
+wednesday_full compat old rc=0 rows=868519 elapsed_ms=216215 sha=27f5f2f76222
+wednesday_full compat new rc=0 rows=868519 elapsed_ms=107285 sha=27f5f2f76222
+  wednesday_full compat SAME
+ALL-DONE
+
+[exited with code 0]
